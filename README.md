@@ -34,3 +34,7 @@ As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. E
 Instalações antigas em pastas protegidas podem precisar do instalador uma vez para substituir o auxiliar de atualização.
 
 [Privacidade](PRIVACY.md) · [Direitos reservados](LICENSE)
+
+### Publicação
+
+O fluxo exige aprovação no ambiente `assinatura` e usa o segredo `AETHER_RELEASE_KEY`. A publicação para antes da assinatura se a configuração estiver incompleta. O arquivo `.github/release-source` identifica o commit selecionado. [Guia de publicação](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/PUBLICAR.md)

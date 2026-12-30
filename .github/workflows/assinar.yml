@@ -1,5 +1,6 @@
 name: Preparar versão estável
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['.github/release-source']
@@ -10,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preparar:
-    if: contains(github.event.head_commit.message, '[publicar]') && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -26,9 +27,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          curl -fsSL --retry 2 "https://api.github.com/repos/$GITHUB_REPOSITORY/environments/assinatura" \
+            | jq -e '.protection_rules | any(.type=="required_reviewers" and (.reviewers | length > 0))' >/dev/null \
+            || { echo "Configure revisores obrigatórios no ambiente assinatura."; exit 1; }
           requested=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/release-source?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json')
           test "$(git rev-parse HEAD)" = "$requested" || { echo 'Revise a fonte e atualize .github/release-source.'; exit 1; }
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "Revise [o código a assinar](https://github.com/$GITHUB_REPOSITORY/commit/$requested) antes de aprovar." >> "$GITHUB_STEP_SUMMARY"
           mkdir -p build
           if git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/canal; then
             for f in canal.json update.json; do gh api "repos/$GITHUB_REPOSITORY/contents/$f?ref=canal" -H 'Accept: application/vnd.github.raw+json' >build/$f; done
@@ -75,6 +80,7 @@ jobs:
             build/Aether_Setup_ARM64.exe
             build/canal.json
   assinar:
+    environment: assinatura
     needs: preparar
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -93,10 +99,10 @@ jobs:
           path: build
       - name: Assinar e conferir
         env:
-          AETHER_KEY: ${{ secrets.AETHER_KEY || secrets.ALYSSON_KEY }}
+          AETHER_KEY: ${{ secrets.AETHER_RELEASE_KEY }}
         run: |
           set -euo pipefail
-          test -n "$AETHER_KEY" || { echo 'Configure AETHER_KEY nos segredos do repositório.'; exit 1; }
+          test -n "$AETHER_KEY" || { echo 'Configure AETHER_RELEASE_KEY no ambiente assinatura.'; exit 1; }
           cp source/native/release.json native/release.json
           node native/editor.cjs assinar "$GITHUB_REPOSITORY"
           node native/verify_release.cjs build
@@ -218,11 +224,13 @@ jobs:
           for ($i=0;$i -lt 150;$i++){
            Start-Sleep -Milliseconds 100
            $hwnd=[WizardTest]::FindWindow('AetherSetup110',[IntPtr]::Zero)
-           if ($hwnd -ne [IntPtr]::Zero -and [WizardTest]::GetDlgItem($hwnd,11) -ne [IntPtr]::Zero){break}
+           if ($hwnd -eq [IntPtr]::Zero) { continue }
+           $lang=[WizardTest]::GetDlgItem($hwnd,13)
+           if ($lang -ne [IntPtr]::Zero -and [WizardTest]::GetDlgItem($hwnd,1) -ne [IntPtr]::Zero -and [WizardTest]::SendMessage($lang,0x146,0,0).ToInt64() -eq 3) {break}
           }
           if ($i -eq 150) {throw "No wizard. Exit code $($setup.ExitCode)"}
           $lang=[WizardTest]::GetDlgItem($hwnd,13)
-          [void][WizardTest]::SendMessage($lang,0x14E,1,0)
+          if ([WizardTest]::SendMessage($lang,0x14E,1,0).ToInt64() -ne 1) {throw 'Cannot select Portuguese'}
           [void][WizardTest]::SendMessage($hwnd,0x111,65549,$lang)
           [void][WizardTest]::SetWindowText([WizardTest]::GetDlgItem($hwnd,11),$root)
           Start-Sleep -Milliseconds 200
@@ -232,7 +240,7 @@ jobs:
           Capture-Wizard 'progress'
           for ($i=0;$i -lt 900;$i++){
            Start-Sleep -Milliseconds 100
-           if ([WizardTest]::GetDlgItem($hwnd,15) -ne [IntPtr]::Zero){break}
+           if ([WizardTest]::GetDlgItem($hwnd,15) -ne [IntPtr]::Zero -and [WizardTest]::GetDlgItem($hwnd,1) -ne [IntPtr]::Zero){break}
           }
           if ($i -eq 900) {throw 'No completion screen'}
           Capture-Wizard 'end'
