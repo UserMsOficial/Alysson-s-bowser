@@ -40,9 +40,8 @@ void safeName(string part){
  test(base!="CON"&&base!="PRN"&&base!="AUX"&&base!="NUL"&&base!="CONIN$"&&base!="CONOUT$");
  test(!((base.starts_with("COM")||base.starts_with("LPT"))&&base.size()>=4&&base.size()<=5));
 }
-fs::path unpack(const fs::path& file,const fs::path& root){
- auto sz=fs::file_size(file);test(sz>4&&sz<=64*1024*1024);
- std::ifstream in(file,std::ios::binary);string bytes(sz,0);test(bool(in.read(bytes.data(),sz)));
+fs::path unpackBytes(const string& bytes,const fs::path& root){
+ test(bytes.size()>4&&bytes.size()<=128*1024*1024);
  auto off=payload(bytes);Zip a;auto z=&a.z;
  test(mz_zip_reader_init_mem(z,bytes.data()+off,bytes.size()-off,0));
  auto n=mz_zip_reader_get_num_files(z);test(n>0&&n<=6000);
@@ -54,14 +53,14 @@ fs::path unpack(const fs::path& file,const fs::path& root){
   string name=st.m_filename;
   test(!name.empty()&&name.size()<768&&name.size()+1==mz_zip_reader_get_filename(z,i,nullptr,0));
   test(!st.m_is_encrypted&&st.m_is_supported&&((st.m_external_attr>>16)&0170000)!=0120000);
-  test(st.m_uncomp_size<=32*1024*1024);total+=st.m_uncomp_size;test(total<=128*1024*1024);
+  test(st.m_uncomp_size<=32*1024*1024);total+=st.m_uncomp_size;test(total<=512*1024*1024);
   if(name.back()=='/')name.pop_back();
   fs::path path=root;size_t start=0;
   for(;;){
    auto sep=name.find('/',start);auto part=name.substr(start,sep-start);safeName(part);
    path/=fs::u8path(part);if(sep==string::npos)break;start=sep+1;
   }
-  if(st.m_is_directory)continue;
+  if(st.m_is_directory||name.starts_with("_metadata/"))continue;
   fs::create_directories(path.parent_path());test(!fs::exists(path));
   std::vector<unsigned char> data(std::max<size_t>(1,st.m_uncomp_size));
   test(mz_zip_reader_extract_to_mem(z,i,data.data(),st.m_uncomp_size,0));
@@ -73,5 +72,10 @@ fs::path unpack(const fs::path& file,const fs::path& root){
  for(auto& sub:fs::directory_iterator(root))if(sub.is_directory()&&manifest(sub.path())){test(match.empty());match=sub.path();}
  test(!match.empty());return match;
  }catch(...){std::error_code ec;fs::remove_all(root,ec);throw;}
+}
+fs::path unpack(const fs::path& file,const fs::path& root){
+ auto sz=fs::file_size(file);test(sz>4&&sz<=128*1024*1024);
+ std::ifstream in(file,std::ios::binary);string bytes(sz,0);test(bool(in.read(bytes.data(),sz)));
+ return unpackBytes(bytes,root);
 }
 }

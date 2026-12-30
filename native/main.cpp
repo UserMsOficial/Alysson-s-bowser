@@ -118,7 +118,12 @@ using Ref=shared_ptr<Tab>;
 map<int,Ref> tabs;
 Ref shell;
 map<string,Ptr<Ext>> exts;
-struct Transfer{Ptr<Job> op;LONGLONG prev=0;ULONGLONG time=0;string date,last,path,url;Ref owner;bool store=false;ULONGLONG speed=0;};
+struct ExtensionDownload{
+ fs::path root,file;
+ ~ExtensionDownload(){if(!root.empty()){error_code ec;fs::remove_all(root,ec);}}
+};
+void addExtFile(const fs::path& file,bool archive);
+struct Transfer{shared_ptr<ExtensionDownload> package;Ptr<Job> op;LONGLONG prev=0;ULONGLONG time=0;string date,last,path,url;Ref owner;bool store=false;ULONGLONG speed=0;};
 vector<Transfer> jobs;
 string dump(const J& j){return j.dump(-1,' ',false,J::error_handler_t::replace);}
 void send(const J& j){if(shell&&shell->v&&!closing){auto hr=shell->v->PostWebMessageAsJson(wide(dump(j)).c_str());if(FAILED(hr)||j.value("event","")=="init")checked("Mensagem para interface",hr);}}
@@ -231,8 +236,28 @@ wstring pick(bool folder){
 #include "packages.hpp"
 struct ImportFolder{
  fs::path root;
- ~ImportFolder(){if(!root.empty()){error_code ec;fs::remove_all(root,ec);}}
+ bool keep=false;
+ ~ImportFolder(){if(!keep&&!root.empty()){error_code ec;fs::remove_all(root,ec);}}
 };
+// Each owned directory contains extension files and a separate ID marker.
+// Never remove folders supplied by the user or directories for other extensions.
+void cleanManagedExtension(const string& id,const fs::path& except={}){
+ if(id.size()!=32||id.find_first_not_of("abcdefghijklmnop")!=string::npos)return;
+ error_code ec;
+ auto store=base/L"ManagedExtensions";
+ auto flags=GetFileAttributesW(store.c_str());
+ if(flags==INVALID_FILE_ATTRIBUTES||(flags&FILE_ATTRIBUTE_REPARSE_POINT))return;
+ for(fs::directory_iterator it(store,ec),end;!ec&&it!=end;it.increment(ec)){
+  auto root=it->path();
+  if(root==except)continue;
+  auto attr=GetFileAttributesW(root.c_str());
+  if(attr==INVALID_FILE_ATTRIBUTES||!(attr&FILE_ATTRIBUTE_DIRECTORY)||(attr&FILE_ATTRIBUTE_REPARSE_POINT))continue;
+  if(fs::file_size(root/L"extension.id",ec)!=32){ec.clear();continue;}
+  ifstream f(root/L"extension.id",ios::binary);
+  string marker(32,0);bool match=bool(f.read(marker.data(),32))&&marker==id;f.close();
+  if(match){error_code removeError;fs::remove_all(root,removeError);if(removeError)trace("Falha ao limpar pasta de extensao");}
+ }
+}
 wstring pickArchive(){
  Ptr<IFileOpenDialog> d;
  if(FAILED(CoCreateInstance(CLSID_FileOpenDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&d))))return {};
@@ -244,34 +269,66 @@ wstring pickArchive(){
  wstring path=p;CoTaskMemFree(p);return path;
 }
 void addExt(bool archive){
- auto file=archive?pickArchive():pick(true);if(file.empty()||!profile)return;
+ auto file=archive?pickArchive():pick(true);
+ if(!file.empty())addExtFile(fs::path(file),archive);
+}
+void offerExtension(fs::path,shared_ptr<ImportFolder>,string);
+void addExtFile(const fs::path& file,bool archive){
+ if(file.empty()||!profile||priv||closing)return;
  auto temp=make_shared<ImportFolder>();fs::path path=file;
  try{
  if(archive){
   GUID guid{};if(FAILED(CoCreateGuid(&guid)))return;
   wchar_t str[64]{};StringFromGUID2(guid,str,64);
-  auto store=base/L"ExtensionStaging";fs::create_directories(store);
+  auto store=base/L"ManagedExtensions";fs::create_directories(store);
   auto root=store/str;
-  path=packages::unpack(file,root);temp->root=root;
+  if(!fs::create_directory(root))throw runtime_error("extension root");
+  temp->root=root;
+  path=packages::unpack(file,root/L"files");
  }
+ offerExtension(path,temp,{});
+ }catch(...){toast("Não foi possível extrair a extensão.");}
+}
+void offerExtension(fs::path path,shared_ptr<ImportFolder> temp,string storeId){
+ if(!profile||priv||closing)return;
+ try{
  if(fs::file_size(path/L"manifest.json")>1048576)throw runtime_error("manifest");
  ifstream f(path/L"manifest.json");J j=J::parse(f,nullptr,false,true);
  if(!j.is_object()||j.value("manifest_version",0)!=3){toast("Esta edição aceita extensões Manifest V3.");return;}
- string msg="Importar como extensão local? A identidade do editor não foi verificada.\n\n"+j.value("name","Extensão").substr(0,120)+"\nPermissões: "+dump(j["permissions"]).substr(0,350)+"\nSites: "+dump(j["host_permissions"]).substr(0,350)+"\nScripts: "+dump(j["content_scripts"]).substr(0,350)+"\n\nA extensão poderá ler e alterar páginas. Prossiga apenas se confiar na origem.";
+ string title=j.value("name","Extensão");
+ if(title.starts_with("__MSG_")&&title.ends_with("__")&&title.size()>8){
+  for(auto lang:{"pt_BR","pt","en_US","en"}){
+   ifstream loc(path/"_locales"/lang/"messages.json");if(!loc)continue;
+   auto dict=J::parse(loc,nullptr,false,true);auto k=title.substr(6,title.size()-8);
+   if(dict.contains(k)&&dict[k].is_object()){title=dict[k].value("message",title);break;}
+  }
+ }
+ string msg=storeId.empty()?"Importar como extensão local? A identidade do editor não foi verificada.":"Instalar e ativar esta extensão da Chrome Web Store?\nID verificado: "+storeId;
+ msg+="\n\n"+title.substr(0,120)+"\nPermissões: "+dump(j["permissions"]).substr(0,350)+"\nSites: "+dump(j["host_permissions"]).substr(0,350)+"\nScripts: "+dump(j["content_scripts"]).substr(0,350)+"\n\nA extensão poderá ler e alterar páginas. Prossiga apenas se confiar na origem.";
  if(MessageBox(win,wide(msg).c_str(),brand,MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING)!=IDYES)return;
+ // WebView2 loads unpacked files in place; keep the files for the lifetime of
+ // the installed extension. A failure/cancel before installation removes them.
+ temp->keep=true;
  auto hr=profile->AddBrowserExtension(path.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[temp](HRESULT hr,Ext*e){
-  if(FAILED(hr)||!e){toast("O WebView2 não aceitou a extensão.");extensions();return;}
-  // AddBrowserExtension imports the unpacked files into the WebView2 profile.
-  // The original extracted archive is staging only and is removed when this callback ends.
+  if(FAILED(hr)||!e){temp->keep=false;checked("Instalar extensao",hr);toast("O WebView2 não aceitou a extensão.");extensions();return;}
+  string id=READ(e,Id);
+  if(!temp->root.empty()){
+   ofstream marker(temp->root/L"extension.id",ios::binary);marker<<id;marker.close();
+   if(marker)cleanManagedExtension(id,temp->root);
+   else trace("Falha ao registrar pasta da extensao; arquivos mantidos");
+  }
+  // WebView2 enables newly installed extensions by default; verify actual state.
+  BOOL on=FALSE;
+  if(SUCCEEDED(e->get_IsEnabled(&on))&&on){toast("Extensão instalada e ativada. Recarregue as páginas abertas.");extensions();return;}
   Ptr<Ext> installed=e;
-  auto enableHr=installed->Enable(TRUE,CB(BrowserExtensionEnableCompletedHandler,[temp,installed](HRESULT enabled){
+  auto enableHr=installed->Enable(TRUE,CB(BrowserExtensionEnableCompletedHandler,[installed](HRESULT enabled){
    if(FAILED(enabled))toast("Extensão importada, mas não foi possível ativá-la.");
    else toast("Extensão instalada e ativada. Recarregue as páginas abertas.");
    extensions();
   }));
-  if(FAILED(enableHr))toast("Extensão importada, mas a ativação não pôde ser iniciada.");
+  if(FAILED(enableHr)){toast("Extensão importada, mas a ativação não pôde ser iniciada.");extensions();}
  }));
- if(FAILED(hr))toast("Não foi possível iniciar a instalação.");
+ if(FAILED(hr)){temp->keep=false;checked("Iniciar instalacao de extensao",hr);toast("Não foi possível iniciar a instalação.");}
  }catch(...){toast("Pacote inválido ou não compatível. Confira o arquivo e o manifest.json.");}
 }
 void command(J);
@@ -453,9 +510,11 @@ void importPrevious(){
 }
 
 #include "update.hpp"
+#include "store.hpp"
 void command(J m){
  string cmd=m.value("cmd",""),u=m.value("url","");int id=m.value("id",0);
  auto t=tabs.count(id)?tabs.at(id):Ref{};
+ if(cmd=="installStore"&&t&&id>0&&active==id&&t->v&&!t->dead&&!t->retired){store::start(READ(t->v,Source));return;}
  if(cmd=="channel"){updates::configure();return;}
  if(cmd=="checkUpdate"){updates::check();return;}
  if(cmd=="applyUpdate"){updates::check(true);return;}
@@ -524,7 +583,14 @@ void command(J m){
  else if(cmd=="add"&&!priv){if(profile)addExt(m.value("archive",false));else toast("Aguarde a inicialização do perfil e tente novamente.");}
  else if(cmd=="ext"&&!priv){
   auto key=m.value("key","");if(!exts.count(key))return;
-  if(m.value("remove",false))exts[key]->Remove(CB(BrowserExtensionRemoveCompletedHandler,[](HRESULT){extensions();}));
+  if(m.value("remove",false)){
+   auto hr=exts[key]->Remove(CB(BrowserExtensionRemoveCompletedHandler,[key](HRESULT result){
+    if(SUCCEEDED(result)){cleanManagedExtension(key);toast("Extensão removida.");}
+    else toast("Não foi possível remover a extensão.");
+    extensions();
+   }));
+   if(FAILED(hr))toast("Não foi possível iniciar a remoção.");
+  }
   else exts[key]->Enable(m.value("on",false),CB(BrowserExtensionEnableCompletedHandler,[](HRESULT){extensions();}));
  }else if(cmd=="clear"){
   if(!profile){if(!tabs.count(0))create(0);toast("Preparando perfil. Clique novamente para limpar.");return;}

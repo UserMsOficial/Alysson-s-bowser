@@ -43,6 +43,22 @@ bool elevate(const fs::path& helper,int build){
  if(!ShellExecuteExW(&x)||!x.hProcess)return false;
  DWORD code=1;WaitForSingleObject(x.hProcess,INFINITE);GetExitCodeProcess(x.hProcess,&code);CloseHandle(x.hProcess);return code==0;
 }
+bool replaceApp(const fs::path& target,const string& bytes,const string& hash,TempFile& backup){
+  auto dir=target.parent_path();
+  require(fs::is_regular_file(target)&&!(GetFileAttributesW(target.c_str())&FILE_ATTRIBUTE_REPARSE_POINT));
+  TempFile next;
+  auto temp=uniquePath(dir);
+  bool denied=!writeNew(temp,bytes);
+  if(!denied){
+   next.path=temp;require(hex(digest(readSmall(temp,64*1024*1024)))==hash);
+   auto old=uniquePath(dir);
+   require(CopyFileW(target.c_str(),old.c_str(),TRUE));backup.path=old;
+   if(!MoveFileExW(temp.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
+    require(GetLastError()==ERROR_ACCESS_DENIED);denied=true;
+   }else next.path.clear();
+  }
+  return !denied;
+}
 int maintain(const wstring& args,bool admin){
  wchar_t path[32768]{};GetModuleFileNameW(nullptr,path,32768);
  fs::path helper(path),dir=helper.parent_path(),target=dir/L"Alysson.exe";
@@ -69,18 +85,8 @@ int maintain(const wstring& args,bool admin){
   auto info=J::parse(meta);require(info.at("repo")==official&&info.at("build")==build);
   auto bytes=load("Alysson.exe",64*1024*1024);string hash=info.at("appSha256");
   require(bytes.starts_with("MZ")&&hex(digest(bytes))==hash);
-  require(fs::is_regular_file(target)&&!(GetFileAttributesW(target.c_str())&FILE_ATTRIBUTE_REPARSE_POINT));
-  TempFile next,backup;
-  auto temp=uniquePath(dir);
-  bool denied=!writeNew(temp,bytes);
-  if(!denied){
-   next.path=temp;require(hex(digest(readSmall(temp,64*1024*1024)))==hash);
-   auto old=uniquePath(dir);
-   require(CopyFileW(target.c_str(),old.c_str(),TRUE));backup.path=old;
-   if(!MoveFileExW(temp.c_str(),target.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)){
-    require(GetLastError()==ERROR_ACCESS_DENIED);denied=true;
-   }else next.path.clear();
-  }
+  TempFile backup;
+  bool denied=!replaceApp(target,bytes,hash,backup);
   if(denied)require(!admin&&elevate(helper,build));
   if(!admin){
    if(!launch(target)){

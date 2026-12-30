@@ -1,6 +1,8 @@
 // Node.js 20+ • ferramenta do editor. Não integra o navegador instalado.
 const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict')
 const [action,repo]=process.argv.slice(2)
+const official='UserMsOficial/Alysson-s-bowser'
+const officialPin='1d1620507c31c8560ef474913c1de92e0111f9eb141d9ad435a29e69fd67024b'
 assert(/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(repo)&&repo.length<150&&!repo.includes('..'),'Informe CONTA/REPOSITORIO')
 const root=path.join(__dirname,'..'),build=path.join(root,'build')
 fs.mkdirSync(build,{recursive:true})
@@ -9,6 +11,7 @@ const secret=path.join(dir,repo.replace('/','_')+'.pem')
 const save=(file,b)=>fs.writeFileSync(path.join(build,file),b)
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex')
 if(action==='criar'){
+ assert.notEqual(repo,official,'O canal oficial exige a chave original; não crie outra.')
  fs.mkdirSync(dir,{recursive:true,mode:0o700})
  const {privateKey}=crypto.generateKeyPairSync('rsa',{modulusLength:3072})
  fs.writeFileSync(secret,privateKey.export({type:'pkcs8',format:'pem'}),{mode:0o600,flag:'wx'})
@@ -22,6 +25,7 @@ const header=Buffer.alloc(24)
 ;[0x31415352,3072,3,384,0,0].forEach((n,i)=>header.writeUInt32LE(n,i*4))
 const blob=Buffer.concat([header,e,modulus])
 const channel=JSON.stringify({repo,key:blob.toString('base64')})
+if(repo===official)assert.equal(digest(blob),officialPin,'A chave privada não corresponde ao canal oficial.')
 console.log('Impressão digital SHA-256 da chave pública:',digest(blob))
 if(['criar','canal'].includes(action)){
  save('canal.json',channel)

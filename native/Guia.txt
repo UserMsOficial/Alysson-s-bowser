@@ -21,7 +21,7 @@ O histórico local e as abas da sessão são listas diferentes. Limpar históric
 O perfil fica em %LOCALAPPDATA%\AlyssonBrowser. O arquivo state.json contém preferências, histórico local, favoritos e abas salvas em texto simples. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
 
 Extensões
-Em Extensões, consulte os catálogos do Chrome, Opera e Edge. A instalação direta pelas lojas não está disponível. Para importar uma extensão Manifest V3, selecione Importar arquivo (CRX, NEX ou ZIP) ou Adicionar pasta. Arquivos são descompactados no perfil. A identidade do editor do pacote local não é validada. Use apenas extensões confiáveis. A compatibilidade com APIs específicas e pop-ups de extensões depende do WebView2.
+Na Chrome Web Store, abra a página de uma extensão e clique em Instalar extensão na barra do Alysson. Confira as permissões antes de aceitar. O navegador valida a assinatura da loja e o ID. Ele descarta o pacote e mantém apenas os arquivos de uso da extensão no perfil até a remoção. Arquivos locais do usuário são preservados. Algumas APIs e botões da loja dependem do navegador de origem.
 
 Desempenho
 O modo econômico solicita a suspensão de abas inativas. O WebView2 avalia se a suspensão é possível. O navegador preserva abas com áudio em reprodução. A restauração de sessão recarrega os endereços sob demanda, sem garantir a recuperação de formulários.

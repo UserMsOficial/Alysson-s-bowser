@@ -59,7 +59,7 @@ void downloads(){
   bool canceled=reason==COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED;
   string state=going?"Baixando":done?"Concluído":paused?"Pausado":canceled?"Cancelado":"Interrompido";
   string detail=(!going&&!done&&!paused&&!canceled)?reasonText(reason):"";
-  if(!detail.empty()&&j.store)detail+=" A instalação direta pela loja pode exigir o navegador de origem. Use a opção Importar arquivo para pacotes locais.";
+  if(!detail.empty()&&j.store)detail+=" Na Chrome Web Store, use Instalar extensão na barra do navegador. Para pacotes locais, use Importar arquivo.";
   if(j.last!=state){
    j.last=state;
    trace("Download "+to_string(k)+" estado="+state+" motivo="+to_string((int)reason)+" bytes="+to_string(n));
@@ -67,6 +67,12 @@ void downloads(){
    else if(done)toast("Download concluído");
    else if(going)toast("Download iniciado • Ctrl+J");
   }
+  if(j.package&&done){
+   auto package=move(j.package);
+   // Import on the UI queue; the downloaded package is removed after extraction,
+   // even if the user cancels the permission prompt.
+   defer([package]{if(!closing)addExtFile(package->file,true);});
+  }else if(j.package&&!going&&!can){j.package.reset();}
   if(!going&&!can&&j.owner){if(j.owner->retired)release.push_back(j.owner);j.owner.reset();}
   auto now=GetTickCount64();
   busy|=going;
@@ -119,7 +125,24 @@ void startDownload(Ref owner,StartArgs* a){
  defer([req,op,owner,store,ask]()mutable{
   if(closing||owner->dead)return;
   fs::path target=wide(READ(req->args,ResultFilePath));
-  if(ask){
+  shared_ptr<ExtensionDownload> package;
+  auto suffix=target.extension().wstring();if(!suffix.empty())CharLowerBuffW(suffix.data(),suffix.size());
+  // Redirect only archive downloads initiated on known extension catalog pages.
+  // WebView2 still decides whether the transfer is allowed; no security bypass.
+  if(store&&!priv&&(suffix==L".crx"||suffix==L".nex"||suffix==L".zip")){
+   GUID guid{};wchar_t str[64]{};
+   if(FAILED(CoCreateGuid(&guid))||!StringFromGUID2(guid,str,64)){toast("Não foi possível preparar a transferência.");return;}
+   try{
+    auto dir=base/L"ExtensionDownloads";fs::create_directories(dir);
+    auto root=dir/str;
+    if(!fs::create_directory(root))throw runtime_error("download root");
+    package=make_shared<ExtensionDownload>();package->root=root;
+    package->file=root/(wstring(L"extension")+suffix);
+    auto hr=req->args->put_ResultFilePath(package->file.c_str());
+    if(FAILED(hr)){checked("Destino temporario",hr);toast("Não foi possível preparar o download da extensão.");return;}
+    target=package->file;
+   }catch(...){toast("Não foi possível preparar o download da extensão.");return;}
+  }else if(ask){
    fs::path output;auto hr=chooseFile(target,output);
    if(hr==HRESULT_FROM_WIN32(ERROR_CANCELLED)){trace("Salvar como cancelado");return;}
    if(FAILED(hr)){checked("Salvar como",hr);toast("Não foi possível abrir a janela Salvar como.");return;}
@@ -127,7 +150,7 @@ void startDownload(Ref owner,StartArgs* a){
    target=output;
   }
   // Keep WebView2's built-in security and confirmation UI available.
-  Transfer j;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
+  Transfer j;j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
   auto url=READ(op,Uri);if(http(url)&&url.size()<8192)j.url=url;
   EventRegistrationToken token{};
   op->add_StateChanged(CB(StateChangedEventHandler,[](Job*,IUnknown*){defer(downloads);}),&token);
