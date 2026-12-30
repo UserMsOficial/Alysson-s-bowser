@@ -81,7 +81,8 @@ void shield(Ptr<View> v,weak_ptr<Tab> weak){
   COREWEBVIEW2_WEB_RESOURCE_CONTEXT kind{};a->get_ResourceContext(&kind);
   if(kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT&&host==t->site)return;
   auto start=uri.find('/',8);
-  int decision=protection::decide(t->site,host,start==string::npos?string_view{}:string_view(uri).substr(start));
+  unsigned resourceType=kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_SCRIPT?1:kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_IMAGE?2:kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_XML_HTTP_REQUEST||kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FETCH?4:kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET?8:kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_MEDIA?16:kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT?32:0;
+  int decision=protection::decide(t->site,host,start==string::npos?string_view{}:string_view(uri).substr(start),resourceType);
   if(decision<=0)return;
   bool ad=decision==1;
   Ptr<ICoreWebView2WebResourceResponse> res;

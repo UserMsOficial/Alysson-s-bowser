@@ -30,7 +30,7 @@ void load(){
   }catch(...){}
  }
 }
-int decide(const string& site,const string& h,string_view path){
+int decide(const string& site,const string& h,string_view path,unsigned type){
  if(!enabled(site)||h.empty())return 0;
  if(matchesDomain(h,extraRules))return 1;
  // Protect video playback, manifests, sign-in and the channel page.
@@ -41,11 +41,12 @@ int decide(const string& site,const string& h,string_view path){
  int result=0;
  for(int i=0;i<3;i++){
   if(!current[i]||!prefs.value(listKeys[i],true))continue;
-  int match=current[i]->match(h,path,third);
+  int match=current[i]->match(h,path,third,site,type);
   if(match==2)return -1;
   if(match==1)result=i==1?2:1;
  }
- if(!result&&third&&filters::adEndpoint(h,path))result=1;
+ if(!result&&third&&prefs.value("easylist",true)&&(filters::adEndpoint(h,path)||filters::suffix(h,"adnxs.com")||filters::suffix(h,"adsystem.com")||filters::suffix(h,"amazon-adsystem.com")))result=1;
+ if(!result&&third&&prefs.value("easyprivacy",true)&&(filters::suffix(h,"google-analytics.com")||filters::suffix(h,"pixel.facebook.com")||filters::suffix(h,"clarity.ms")||filters::suffix(h,"hotjar.com")))result=2;
  return result;
 }
 void cosmetics(Ref t){
