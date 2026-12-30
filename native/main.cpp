@@ -37,7 +37,11 @@ using Opt = ICoreWebView2EnvironmentOptions;
 using Opt6 = ICoreWebView2EnvironmentOptions6;
 const wchar_t *brand = L"Aether Browser";
 HWND win;
-fs::path base;
+fs::path base, sharedRoot;
+bool guest = false;
+const fs::path &updateRoot() {
+  return sharedRoot.empty() ? base : sharedRoot;
+}
 bool priv = false, closing = false, full = false;
 Ptr<ICoreWebView2Environment10> env;
 Ptr<ICoreWebView2Profile7> profile;
@@ -523,6 +527,7 @@ void importPrevious() {
 #include "store.hpp"
 #include "extension_updates.hpp"
 #include "filter_updates.hpp"
+#include "accounts.hpp"
 #include "commands.inc"
 #include "window_events.inc"
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
@@ -535,7 +540,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
   if (wstring(arg) == L"--check")
     return checkRuntime();
   recovery = wstring(arg) == L"--recovery";
-  priv = wstring(arg) == L"--private";
+  guest = wstring(arg) == L"--guest";
+  priv = guest || wstring(arg) == L"--private";
   int argc = 0;
   auto argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   if (argv && argc == 2 && http(utf(argv[1])) && wcslen(argv[1]) < 8192)
@@ -549,10 +555,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
                                                 : 0;
   HANDLE lock = CreateMutex(nullptr, FALSE,
                             recovery ? L"Local\\AetherRecoveryWin"
+                            : guest  ? L"Local\\AetherGuestWin"
                             : priv   ? L"Local\\AetherPrivateWin"
                                      : L"Local\\AetherMainWin");
   if (GetLastError() == ERROR_ALREADY_EXISTS) {
-    auto h = FindWindow(recovery ? L"AetherRecovery" : priv ? L"AetherPrivate" : L"AetherMain", nullptr);
+    auto h = FindWindow(recovery ? L"AetherRecovery"
+                        : guest  ? L"AetherGuest"
+                        : priv   ? L"AetherPrivate"
+                                 : L"AetherMain",
+                        nullptr);
     if (h) {
       if (startAction)
         PostMessage(h, taskMessage, startAction, 0);
@@ -579,6 +590,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
     error(L"Não foi possível abrir a pasta do perfil.");
     return 1;
   }
+  sharedRoot = base;
   startLog();
   updates::init();
   if (!priv && !recovery && migrateInstall())
@@ -596,8 +608,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
     openLog();
     return 1;
   }
+  if (!priv && !recovery) {
+    setLocale();
+    if (!accounts::start(arg))
+      return 0;
+  } else {
+    base = sharedRoot / (guest ? L"GuestSession" : recovery ? L"RecoverySession" : L"PrivateSession");
+    fs::create_directories(base, ec);
+    if (ec)
+      return 1;
+  }
   if (!recovery) {
-    restoreProfile();
+    if (!priv)
+      restoreProfile();
     loadTransfers();
     registerBrowser();
     auto j = loadRecords(base / L"extensions.json");
@@ -616,7 +639,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
   WNDCLASS wc{};
   wc.hInstance = instance;
   wc.lpfnWndProc = proc;
-  wc.lpszClassName = recovery ? L"AetherRecovery" : priv ? L"AetherPrivate" : L"AetherMain";
+  wc.lpszClassName = recovery ? L"AetherRecovery"
+                     : guest  ? L"AetherGuest"
+                     : priv   ? L"AetherPrivate"
+                              : L"AetherMain";
   wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
   wc.hIcon = LoadIcon(instance, MAKEINTRESOURCE(1));
   wc.hbrBackground = CreateSolidBrush(RGB(17, 20, 29));
@@ -624,6 +650,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
   win = CreateWindow(
       wc.lpszClassName,
       recovery ? L"Aether Browser • Recuperação privada • F8 abre o log"
+      : guest  ? (english ? L"Aether Browser   •   Guest" : L"Aether Browser   •   Visitante")
       : priv   ? (english ? L"Aether Browser   •   Private" : L"Aether Browser   •   Privado")
                : brand,
       WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, 0, 1220, 810, 0, 0, instance, 0);
@@ -700,5 +727,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
   }
   OleUninitialize();
   CloseHandle(lock);
+  if (!accounts::restart.empty() && !updates::launch(exe, accounts::restart)) {
+    MessageBoxW(nullptr, english ? L"Open Aether Browser again." : L"Abra o Aether Browser novamente.",
+                brand, MB_ICONWARNING);
+    return 1;
+  }
   return 0;
 }

@@ -22,4 +22,4 @@ fs::path dataRoot(fs::path local){
  if(fs::is_directory(prior/L"WebData",ec)&&!fs::is_directory(current/L"WebData",ec))return prior;
  return current;
 }
-const wchar_t* defaultProfile(){return base.filename()==L"AetherBrowser"?L"Aether":L"Alysson";}
+const wchar_t* defaultProfile(){return base.filename()==L"AlyssonBrowser"?L"Alysson":L"Aether";}

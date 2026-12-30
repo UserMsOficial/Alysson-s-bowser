@@ -3,8 +3,8 @@
 101 RCDATA "packed.html"
 102 RCDATA "release.json"
 1 VERSIONINFO
-FILEVERSION 1,0,0,10112
-PRODUCTVERSION 1,0,0,10112
+FILEVERSION 1,0,0,10113
+PRODUCTVERSION 1,0,0,10113
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -30,3 +30,5 @@ END
 105 RCDATA "../build/resources.sha"
 106 RCDATA "../build/portuguese.data"
 107 RCDATA "../build/page.js"
+
+#include "accounts.rc"

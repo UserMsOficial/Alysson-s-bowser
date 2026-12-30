@@ -116,6 +116,7 @@ function shieldMenu(){
  layout()
 }
 function updateGate(m){
+ if(m.required&&accountDialog().open)accountDialog().close();
  let d=$('#gate');if(!m.required){if(d.open)d.close();return}
  if(!d.open){persist();d.showModal()}
  document.getElementById("gateStatus").textContent="";let busy=m.state==='downloading'||m.state==='checking';

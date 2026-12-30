@@ -133,7 +133,7 @@ constexpr int delaySeconds = 24 * 60 * 60;
 bool postponed(int build) {
   long long until = 0, now = time(nullptr);
   int id = 0;
-  ifstream file(base / L"later.txt");
+  ifstream file(updateRoot() / L"later.txt");
   return bool(file >> id >> until) && id == build && until > now && until - now <= delaySeconds;
 }
 int dismissed = 0;
@@ -182,7 +182,7 @@ void later() {
   dismissed = offer.value("build", 0);
   if (dismissed <= 0)
     return;
-  ofstream out(base / L"later.txt", ios::trunc);
+  ofstream out(updateRoot() / L"later.txt", ios::trunc);
   out << dismissed << " " << (time(nullptr) + delaySeconds);
   out.close();
   lastVerified.clear();
@@ -218,7 +218,7 @@ void configure() {
                     "e a chave com o editor antes de aceitar.");
     if (MessageBox(win, msg.c_str(), brand, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES)
       return;
-    ofstream out(base / L"canal.json", ios::binary);
+    ofstream out(updateRoot() / L"canal.json", ios::binary);
     out << dump(next);
     out.close();
     require(bool(out));
@@ -265,7 +265,7 @@ string verifiedPayload(const J &info, const fs::path &root) {
   return bytes;
 }
 void install(string bytes, string meta, string signature) {
-  for (auto name : {L"AetherPrivate", L"AetherRecovery"})
+  for (auto name : {L"AetherPrivate", L"AetherRecovery", L"AetherGuest"})
     if (FindWindow(name, nullptr)) {
       event("error");
       toast(english ? "Close private and recovery windows first."
@@ -296,7 +296,7 @@ void install(string bytes, string meta, string signature) {
     }
     auto helper = exe.parent_path() / L"AetherMaintenance.exe";
     require(fs::is_regular_file(helper));
-    auto folder = base / L"Updates";
+    auto folder = updateRoot() / L"Updates";
     fs::create_directories(folder);
     auto stage = [&](wstring name, const string &content) {
       auto path = folder / name;
@@ -378,14 +378,14 @@ void check(bool download = false, bool silent = false) {
       if (download) {
         require(info.at("build").get<int>() > current &&
                 info.at("build").get<int>() >= prior.at("build").get<int>());
-        bytes = verifiedPayload(info, base / L"Updates");
+        bytes = verifiedPayload(info, updateRoot() / L"Updates");
         require(hex(digest(bytes)) == info.at(hashField).get<string>());
       }
       defer([trusted, info, current, download, bytes = move(bytes), data = move(data),
              signature = move(signature)]() mutable {
         busy = false;
         if (!channel.contains("key")) {
-          ofstream out(base / L"canal.json", ios::binary);
+          ofstream out(updateRoot() / L"canal.json", ios::binary);
           out << dump(trusted);
           out.close();
           if (!out) {
@@ -405,12 +405,12 @@ void check(bool download = false, bool silent = false) {
           J record = {{"meta", data}, {"sig", J::array()}};
           for (unsigned char c : signature)
             record["sig"].push_back(int(c));
-          writeJson(base / L"pending-update.json", record);
+          writeJson(updateRoot() / L"pending-update.json", record);
           offer = info;
           event("available");
         } else {
           locked = false;
-          DeleteFileW((base / L"pending-update.json").c_str());
+          DeleteFileW((updateRoot() / L"pending-update.json").c_str());
           offer = J();
           event("current");
         }
@@ -440,7 +440,7 @@ void check(bool download = false, bool silent = false) {
 }
 void loadChannel() {
   channel = {{"repo", official}};
-  for (auto path : {exe.parent_path() / L"canal.json", base / L"canal.json"}) {
+  for (auto path : {exe.parent_path() / L"canal.json", updateRoot() / L"canal.json"}) {
     if (!fs::exists(path))
       continue;
     try {
@@ -460,7 +460,7 @@ void init() {
 }
 bool knownUpdate() {
   try {
-    auto file = base / L"pending-update.json";
+    auto file = updateRoot() / L"pending-update.json";
     if (!fs::exists(file))
       return false;
     auto record = J::parse(readSmall(file, 512 * 1024));
@@ -484,12 +484,12 @@ void ready() {
   if (priv || recovery)
     return;
   int last = 0;
-  ifstream prev(base / L"build.txt");
+  ifstream prev(updateRoot() / L"build.txt");
   prev >> last;
   prev.close();
   int n = release.at("build");
   event(last > 0 && last < n ? "changed" : "idle");
-  ofstream(base / L"build.txt") << n;
+  ofstream(updateRoot() / L"build.txt") << n;
   if (knownUpdate())
     event("available");
   else if (offer.is_object())

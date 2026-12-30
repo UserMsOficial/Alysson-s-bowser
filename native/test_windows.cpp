@@ -2,6 +2,7 @@
 #include "main.cpp"
 #include <iostream>
 #include "test_identity.hpp"
+#include "test_accounts.hpp"
 bool runtimeTest(const fs::path &folder) {
   using namespace updates;
   if (checkRuntime() != 0) {
@@ -291,6 +292,10 @@ bool runtimeTest(const fs::path &folder) {
 int main(int argc, char **argv) {
   using namespace updates;
   try {
+    if (argc == 2 && string(argv[1]) == "--accounts") {
+      account_test::run();
+      return 0;
+    }
     if (argc == 2 && string(argv[1]) == "--files") {
       auto dir = uniquePath(fs::temp_directory_path());
       require(fs::create_directory(dir));

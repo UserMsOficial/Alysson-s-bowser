@@ -15,7 +15,7 @@ As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. E
 ## Uso
 
 - Em Configurações, escolha Idioma, Aparência ou Identidades por site.
-- Clique no botão de pessoa junto ao endereço e escolha uma identidade. Cada perfil separa cookies e sessões. Favoritos, histórico comum e transferências pertencem ao aplicativo. A aba isolada usa uma instância adicional e consome mais memória.
+- Clique no avatar e selecione Identidades desta aba. Cada perfil separa cookies e sessões. Favoritos, histórico comum e transferências pertencem à conta local. A aba isolada usa uma instância adicional e consome mais memória.
 - Abra Notícias e novidades para consultar a BBC e as notas da versão. A linha do tempo é local e usa o histórico de navegação.
 - A galeria em Extensões inclui dois complementos locais opcionais. Revise as permissões antes de instalar qualquer pacote.
 - Use Ctrl+Shift+A para encontrar abas e F8 para abrir o diagnóstico.
@@ -23,3 +23,9 @@ As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. E
 ## Desenvolvimento
 
 [Fontes](https://github.com/UserMsOficial/Alysson-s-bowser/tree/fonte/estavel) · [API interna](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/docs/API.md) · [Guia de contribuição](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/CONTRIBUTING.md)
+
+## Aether Accounts · Beta 1.0 · 10113
+
+Clique no avatar para criar contas locais. Personalize o nome, a foto e a cor. A conta Principal conserva os dados existentes. Trocar de conta reinicia o navegador. O modo Visitante usa uma sessão privada independente.
+
+A senha é opcional e não tem recuperação online. Ela controla o acesso pelo navegador. Em um computador compartilhado, use contas distintas do Windows. Consulte native/Guia.txt.

@@ -62,3 +62,10 @@ Exporte os favoritos em HTML. Esse arquivo pode conter endereços pessoais.
 Para importar senhas, escolha um CSV UTF-8 com as colunas url, username e password. Só entram sites HTTPS. Confira o resultado e apague o CSV se não precisar dele. O arquivo original continua sem proteção.
 Na identidade padrão, clique na chave e confirme para ver a senha do site. Quem tiver acesso à sua sessão do Windows também pode vê-la. Limpar senhas em Padrão ou Todas apaga o cofre.
 Escolha Adiar para receber o aviso da mesma atualização em 24 horas. Você pode atualizar antes em Sobre.
+
+Aether Accounts
+Clique no avatar da barra de endereço para criar, editar ou trocar de conta. As contas são locais. Não é preciso e-mail.
+A conta Principal mantém os dados que já estavam neste computador. Cada conta tem seus próprios favoritos, histórico, senhas, extensões, dados de sites e ajustes. Identidades desta aba abre os espaços antigos dentro da conta.
+A troca reinicia o navegador. Salve os formulários e conclua os downloads. A lista de downloads é separada, mas arquivos salvos no disco continuam acessíveis pelo Windows.
+Para bloquear, crie uma senha e clique em Bloquear. Não há recuperação de senha. Outras pessoas que usam o mesmo computador devem ter contas do Windows separadas.
+Visitante abre uma sessão privada sem carregar sua conta. Feche a janela e reabra o navegador para voltar.

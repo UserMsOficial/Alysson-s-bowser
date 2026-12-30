@@ -266,7 +266,7 @@ function translateUI(root=document.body){
  let node;
  while(node=walker.nextNode()){
   const parent=node.parentElement;
-  if(!parent||parent.closest('script,style,textarea,.headline,.historyEvent,.tile .grow,.hint,.tab .grow:not(:empty)[data-website]'))continue;
+  if(!parent||parent.closest('#accounts,#identity,script,style,textarea,.headline,.historyEvent,.tile .grow,.hint,.tab .grow:not(:empty)[data-website]'))continue;
   let value=node.nodeValue,old=originals.get(node);
   if(old&&value===old.to)value=old.from;
   if(parent.matches('#period option')&&!parent.dataset.state)parent.dataset.state=value;

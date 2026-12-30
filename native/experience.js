@@ -20,12 +20,14 @@ function assigned(url){
  return !priv&&Number.isInteger(s)&&s>0&&s<4?s:0
 }
 function showSpace(){
+ if(!priv&&myAccount())return drawAccountButton();
  let b=$('#identity'),t=cur();b.hidden=priv||!t||t.space===5||!['home','web'].includes(t.type);
  if(b.hidden)return;
  let i=t.space||0;b.style.color=tones[i];b.title=L('Identidade','Identity')+' · '+spaces()[i];b.setAttribute('aria-label',b.title);
  b.lastElementChild.textContent=i?spaces()[i]:''
 }
-function identityMenu(){
+function identityMenu(nested=false){
+ if(!nested&&myAccount())return openAccounts();
  if(priv)return;
  if(panel==='identity')return select(selected);
  const t=cur(),rail=$('#rail'),host=hostOf(t.url);panel='identity';rail.hidden=false;rail.replaceChildren();
@@ -49,7 +51,7 @@ function identityMenu(){
 }
 function identityPrefs(){
  let text=L('Identidades por site','Site identities');
- return '<details><summary>'+text+'</summary><p class="sub">'+L('Abra um site e use o ícone de pessoa na barra. Cada identidade separa sessões e cookies. As regras valem para endereços abertos pelo navegador. Histórico e favoritos são compartilhados.','Open a site and use the person icon in the address bar. Each identity separates sessions and cookies. Rules apply to addresses opened by the browser. History and bookmarks are shared.')+'</p><div id="identityRules"></div></details>'
+ return (myAccount()?'<div class="line">Aether Accounts<button class="primary" onclick="openAccounts()">'+L('Gerenciar contas','Manage accounts')+'</button></div>':'')+'<details><summary>'+text+'</summary><p class="sub">'+L('Abra um site e use o ícone de pessoa na barra. Cada identidade separa sessões e cookies. As regras valem para endereços abertos pelo navegador. Histórico e favoritos são compartilhados.','Open a site and use the person icon in the address bar. Each identity separates sessions and cookies. Rules apply to addresses opened by the browser. History and bookmarks are shared.')+'</p><div id="identityRules"></div></details>'
 }
 function renderRules(){
  let box=$('#identityRules');if(!box)return;box.replaceChildren();
@@ -118,6 +120,7 @@ function gallery(){
  }
 }
 function shellEvent(m){
+ accountsEvent(m);
  if(m.event==='news')parseFeed(m);
  if(m.event==='windows'){if(m.action===5&&!priv)post('import');if(m.action===1)add();if(m.action===2)post('private');if(m.action===3)page('news');if(m.action===4&&!priv)page('timeline')}
 }

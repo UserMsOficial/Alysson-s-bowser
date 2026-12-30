@@ -11,6 +11,10 @@ void command(J m) {
   if (locked && cmd != "applyUpdate" && cmd != "exit" && cmd != "log" && cmd != "checkUpdate" &&
       cmd != "save" && cmd != "cancelForUpdate")
     return;
+  if (cmd == "accounts") {
+    accounts::request(m);
+    return;
+  }
   if (cmd == "cancelForUpdate") {
     for (auto &j : jobs) {
       BOOL can = 0;
@@ -146,6 +150,8 @@ void command(J m) {
     }
     send({{"event", "init"},
           {"data", out},
+          {"accounts", accounts::summary()},
+          {"guest", guest},
           {"priv", priv},
           {"english", english},
           {"osEnglish", PRIMARYLANGID(GetUserDefaultUILanguage()) != LANG_PORTUGUESE},
