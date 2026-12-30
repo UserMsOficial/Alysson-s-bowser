@@ -9,7 +9,7 @@ permissions:
 concurrency: publicar-alysson
 jobs:
   preparar:
-    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10104]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10105]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -39,7 +39,7 @@ jobs:
           export CXX=x86_64-w64-mingw32-g++-posix
           tail -4 native/compilar.sh | bash -e &
           compiler=$!
-          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt
+          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
           wait "$compiler"
       - uses: actions/upload-artifact@v4
         with:
@@ -142,9 +142,13 @@ jobs:
           node -e "require('assert')(require('./build/update.json').build>require('./anterior/update.json').build)"
           version=$(node -p "require('./build/update.json').version")
           build=$(node -p "require('./build/update.json').build")
-          tag="v$version-build.$build"
+          tag="beta-${version#Beta }-build.$build"
           node -e "console.log(require('./build/update.json').notes.map(n=>'- '+n).join('\\n'))" >notes.md
-          gh release create "$tag" --draft --target "$REV" --title "Alysson's Browser $version ($build)" --notes-file notes.md build/{Alysson.exe,Alysson_Setup.exe,canal.json,update.json,update.sig}
+          cp build/Alysson.exe build/Aether.exe
+          cp build/Alysson_Setup.exe build/Aether_Setup.exe
+          gh release create "$tag" --draft --target "$REV" --title "Aether Browser $version ($build)" --notes-file notes.md build/{Aether.exe,Aether_Setup.exe,Alysson.exe,Alysson_Setup.exe,canal.json,update.json,update.sig}
           gh release download "$tag" --dir check
           node native/verify_release.cjs check
+          cmp check/Aether.exe check/Alysson.exe
+          cmp check/Aether_Setup.exe check/Alysson_Setup.exe
           gh release edit "$tag" --draft=false --latest

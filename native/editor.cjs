@@ -33,7 +33,7 @@ if(['criar','canal'].includes(action)){
 }else if(action==='assinar'){
  assert.equal(fs.readFileSync(path.join(build,'canal.json'),'utf8'),channel)
  const rel=JSON.parse(fs.readFileSync(path.join(__dirname,'release.json')))
- assert(Number.isSafeInteger(rel.build)&&rel.build>0&&rel.build<2147483647&&/^\d+\.\d+\.\d+$/.test(rel.version)&&Array.isArray(rel.notes))
+ assert(Number.isSafeInteger(rel.build)&&rel.build>0&&rel.build<2147483647&&/^Beta \d+\.\d+$/.test(rel.version)&&Array.isArray(rel.notes))
  const exe=fs.readFileSync(path.join(build,'Alysson_Setup.exe'))
  assert.equal(exe.toString('ascii',0,2),'MZ')
  const app=fs.readFileSync(path.join(build,'Alysson.exe'))

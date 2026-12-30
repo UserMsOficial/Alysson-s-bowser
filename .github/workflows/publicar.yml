@@ -25,7 +25,7 @@ jobs:
           const meta=require('./update.json'),cfg=require('./canal.json')
           assert.equal(cfg.repo,process.env.GITHUB_REPOSITORY)
           assert.equal(meta.repo,cfg.repo)
-          assert.match(meta.version,/^\d+\.\d+\.\d+$/)
+          assert.match(meta.version,/^Beta \d+\.\d+$/)
           const b=Buffer.from(cfg.key,'base64')
           const pub=c.createPublicKey({format:'jwk',key:{kty:'RSA',n:b.subarray(27).toString('base64url'),e:b.subarray(24,27).toString('base64url')}})
           assert(c.verify('sha256',fs.readFileSync('update.json'),pub,fs.readFileSync('update.sig')))
@@ -36,5 +36,7 @@ jobs:
           NODE
           version=$(node -p "require('./update.json').version")
           build=$(node -p "require('./update.json').build")
-          gh release create "v$version-build.$build" Alysson_Setup.exe Alysson.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Alysson's Browser $version" --notes-file notes.md
+          cp Alysson.exe Aether.exe
+          cp Alysson_Setup.exe Aether_Setup.exe
+          gh release create "beta-${version#Beta }-build.$build" Aether_Setup.exe Aether.exe Alysson_Setup.exe Alysson.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Aether Browser $version" --notes-file notes.md
 
