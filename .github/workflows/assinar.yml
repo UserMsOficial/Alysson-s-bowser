@@ -9,7 +9,7 @@ permissions:
 concurrency: publicar-alysson
 jobs:
   preparar:
-    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10105]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10106]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
