@@ -55,7 +55,7 @@ void describe(J& row,fs::path dir){
   for(auto size:{"48","64","32","128","16"})if(j.contains("icons")&&j["icons"].contains(size)){
    auto name=j["icons"].at(size).get<string>();
    if(name.empty()||name[0]=='/'||name.find("..")!=string::npos||name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_/.-")!=string::npos||!name.ends_with(".png"))continue;
-   auto file=dir;for(auto& piece:fs::path(name)){file/=piece;if(GetFileAttributesW(file.c_str())&FILE_ATTRIBUTE_REPARSE_POINT)throw runtime_error("icon");}
+   auto file=dir;for(const auto& piece:fs::path(name)){file/=piece;if(GetFileAttributesW(file.c_str())&FILE_ATTRIBUTE_REPARSE_POINT)throw runtime_error("icon");}
    auto png=read(file,98304);if(png.substr(1,3)=="PNG")row["png"]=encode64(png.data(),png.size());break;
   }
  }catch(...){}
