@@ -6,7 +6,9 @@ on:
     paths: ['.github/workflows/assinar.yml']
 permissions:
   contents: read
-concurrency: publicar-aether
+concurrency:
+  group: publicar-aether
+  cancel-in-progress: ${{ contains(github.event.head_commit.message, '[substituir teste 10110]') }}
 jobs:
   preparar:
     if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10110]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
