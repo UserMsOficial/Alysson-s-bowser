@@ -14,3 +14,9 @@ A automação em .github/workflows/publicar.yml verifica o manifesto de dist/ e 
 O pacote de código-fonte não contém a chave privada. A chave de assinatura original deve ser preservada pelo editor. Uma chave nova não será aceita por clientes que já confiam na chave anterior. A assinatura do manifesto não substitui Authenticode.
 
 A partir da compilação 10102, a manutenção interna troca somente Alysson.exe. A interface está incorporada nele. Para alterações no carregador, no componente de manutenção ou em outras dependências, planeje uma migração pelo instalador antes de publicar. Teste o ciclo de atualização no Windows com uma compilação anterior.
+
+## Chave do canal a partir da compilação 10103
+
+A impressão SHA-256 do blob público do Windows é 957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560. Guarde a chave privada fora do repositório, com cópia de segurança em local protegido. Nunca a adicione aos commits, aos logs ou aos pacotes.
+
+Para a publicação assistida, revise as mudanças em fonte/estavel, aumente o build, configure o segredo ALYSSON_KEY no repositório e execute o fluxo Preparar versão estável em main. O fluxo só permite publicar uma compilação superior à versão pública e verifica a assinatura antes da publicação. Para atualizar arquivos de suporte além de Alysson.exe, planeje uma migração por instalador.

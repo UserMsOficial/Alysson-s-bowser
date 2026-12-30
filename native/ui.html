@@ -136,7 +136,7 @@ function about(){
  const statuses={empty:'Nenhuma atualização publicada.',checking:'Verificando atualizações…',current:'O navegador está atualizado.',available:'Atualização disponível',error:'Não foi possível verificar ou instalar a atualização. Confira a conexão e a assinatura do pacote.',downloading:'Recebendo e verificando os arquivos do navegador…',changed:'Atualização concluída.'};
  const pending=state==='available'&&offer;
  let info=pending?offer:current;
- main.innerHTML=`<section class="page about"><div class="row"><img width="62" src="${logo}"><div><h2>Alysson's Browser</h2><small>Windows x64 · WebView2 · ${esc(current.version)}</small></div></div>
+ main.innerHTML=`<section class="page about"><div class="row"><img width="62" src="${logo}"><div><h2>Alysson's Browser</h2><small>Windows x64 · WebView2 · ${esc(current.version)} · Compilação ${esc(String(current.build||""))}</small></div></div>
  <h3>Atualizações</h3>
  <div class="tile"><div class="grow"><strong>${esc(statuses[state]||(repo?'Canal estável · GitHub Releases':'Canal não configurado'))}</strong><small>${repo?esc(repo):'Para receber atualizações, selecione o arquivo canal.json fornecido pelo editor.'}</small></div>
  ${priv?'':pending?`<button class="primary" onclick="if(confirm('Atualizar e reiniciar agora? Salve os formulários abertos antes de continuar.'))post('applyUpdate')">Atualizar e reiniciar</button>`:repo?`<button onclick="post('checkUpdate')" ${['checking','downloading'].includes(state)?'disabled':''}>Verificar agora</button>`:`<button onclick="post('channel')">Selecionar canal</button>`}</div>

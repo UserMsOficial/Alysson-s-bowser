@@ -1,24 +1,27 @@
 # Alysson's Browser
 
-Navegador para Windows x64 com abas suspensas em segundo plano, perfis privados, favoritos e controles de privacidade. Utiliza o Microsoft Edge WebView2.
+Navegador para Windows x64 com WebView2, abas suspensas em segundo plano, perfis privados, favoritos e controles de privacidade.
 
 **[Baixar o instalador para Windows x64](https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest/download/Alysson_Setup.exe)** · [Notas das versões](https://github.com/UserMsOficial/Alysson-s-bowser/releases)
 
-## Instalação e atualizações
+## Migração para a compilação 10103
 
-Feche o navegador, execute o instalador e escolha a pasta. O WebView2 será instalado se necessário. O instalador ainda não tem certificado Authenticode.
+A chave de assinatura das atualizações mudou. Quem usa a compilação 10102 ou anterior precisa executar o novo instalador uma vez. Salve o trabalho, feche todas as janelas do navegador e instale na mesma pasta, sem desinstalar. O perfil, os favoritos e as configurações ficam separados do aplicativo.
 
-Em **Menu → Sobre e atualizações**, consulte o canal estável. Ao receber o aviso, selecione **Baixar e reiniciar** e confirme a instalação. O navegador verifica a assinatura do manifesto e o SHA-256 do pacote. Após reiniciar, exibe as notas da versão. Instalações anteriores ao atualizador precisam do instalador atual uma vez.
-
-## Navegação
-
-- **Início** volta à página inicial na aba atual. Use **+** ou **Ctrl+T** para abrir outra aba.
-- **Ctrl+L** seleciona a barra de endereços. **Ctrl+Shift+T** reabre o endereço fechado.
-- **Ctrl+Shift+N** abre a janela privada.
-- **F8** abre o registro de diagnóstico.
+Em **Menu → Sobre e atualizações**, confira se a compilação é 10103 ou superior. A partir dessa instalação, o botão **Atualizar e reiniciar** utiliza o novo canal. O navegador confere a assinatura do manifesto e a integridade do executável antes de aplicar atualizações. O instalador não possui certificado Authenticode.
 
 ## Extensões
 
-Em **Menu → Extensões**, consulte os catálogos do Chrome, Opera e Edge. Use **Importar arquivo** para pacotes locais CRX, NEX ou ZIP compatíveis com Manifest V3, ou **Adicionar pasta** para extensões descompactadas. A instalação direta pelas lojas não está disponível. O WebView2 pode não oferecer todos os recursos usados pelas extensões, inclusive botões e painéis próprios.
+Abra a página da extensão na Chrome Web Store e use **Instalar extensão** na barra do Alysson. Confira as permissões e confirme. O navegador verifica a assinatura da loja e o ID do pacote, descarta o arquivo compactado e mantém os arquivos de execução até a remoção. A compatibilidade depende das APIs disponíveis no WebView2.
 
-Importe somente arquivos confiáveis. A instalação local não autentica a identidade do editor da extensão.
+Em **Menu → Extensões**, é possível importar arquivos locais CRX, NEX ou ZIP compatíveis com Manifest V3. Importe apenas de fontes confiáveis. A importação manual não autentica o editor.
+
+## Atalhos
+
+- **Ctrl+L** seleciona o endereço.
+- **Ctrl+Shift+T** recupera uma aba fechada.
+- **Ctrl+Shift+N** abre uma janela privada.
+- **Ctrl+J** abre os downloads.
+- **F8** abre o registro de diagnóstico.
+
+[Código-fonte da edição estável](https://github.com/UserMsOficial/Alysson-s-bowser/tree/fonte/estavel/native)

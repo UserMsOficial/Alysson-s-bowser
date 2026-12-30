@@ -2,7 +2,7 @@
 const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict')
 const [action,repo]=process.argv.slice(2)
 const official='UserMsOficial/Alysson-s-bowser'
-const officialPin='1d1620507c31c8560ef474913c1de92e0111f9eb141d9ad435a29e69fd67024b'
+const officialPin='957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560'
 assert(/^[a-zA-Z0-9-]+\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(repo)&&repo.length<150&&!repo.includes('..'),'Informe CONTA/REPOSITORIO')
 const root=path.join(__dirname,'..'),build=path.join(root,'build')
 fs.mkdirSync(build,{recursive:true})

@@ -3,7 +3,7 @@ const dir=path.resolve(process.argv[2]||path.join(__dirname,'../build'));
 const read=name=>fs.readFileSync(path.join(dir,name));
 const hash=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 const repo='UserMsOficial/Alysson-s-bowser';
-const pin='1d1620507c31c8560ef474913c1de92e0111f9eb141d9ad435a29e69fd67024b';
+const pin='957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560';
 const cfg=JSON.parse(read('canal.json')),blob=Buffer.from(cfg.key,'base64');
 assert.equal(cfg.repo,repo);
 assert.equal(hash(blob),pin);

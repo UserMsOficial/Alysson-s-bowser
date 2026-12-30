@@ -1,6 +1,6 @@
 // Compiled into the browser and the installed maintenance copy. No WebView is
 // created by the helper. Its target is always its own sibling Alysson.exe.
-constexpr auto keyPin="1d1620507c31c8560ef474913c1de92e0111f9eb141d9ad435a29e69fd67024b";
+constexpr auto keyPin="957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560";
 void pin(const J& cfg){
  require(cfg.at("repo")==official&&hex(digest(decode(cfg.at("key"))))==keyPin);
 }

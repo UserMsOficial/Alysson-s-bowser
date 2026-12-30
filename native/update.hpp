@@ -155,9 +155,9 @@ void init(){
  release=J::parse(resource(102));channel=J::object();
  if(priv||recovery)return;
  channel={{"repo",official}};
- for(auto path:{base/L"canal.json",exe.parent_path()/L"canal.json"}){
+ for(auto path:{exe.parent_path()/L"canal.json",base/L"canal.json"}){
   if(!fs::exists(path))continue;
-  try{auto local=readChannel(path);pin(local);require(local.at("repo")==official);channel=local;}catch(...){channel=J::object();trace("Canal de atualizacao invalido");}break;
+  try{auto local=readChannel(path);pin(local);require(local.at("repo")==official);channel=local;break;}catch(...){trace("Canal local ignorado. A chave nao corresponde ao aplicativo.");}
  }
 }
 void ready(){
