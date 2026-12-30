@@ -286,7 +286,8 @@ Section
   SetOverwrite off
   File /oname=Aether.exe "${APP}"
   SetOverwrite on
-  Quit
+  SetErrorLevel 0
+  Goto staged
   invalidStage:
   SetErrorLevel 3
   Quit
@@ -391,6 +392,7 @@ Section
  ${If} $upgrading == 1
  Exec '"$INSTDIR\Aether.exe"'
  ${EndIf}
+staged:
 SectionEnd
 
 Function finish
