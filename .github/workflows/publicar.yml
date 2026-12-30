@@ -1,0 +1,40 @@
+name: Publicar versão assinada
+on:
+  push:
+    branches: [main]
+    paths: ['dist/update.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publicar-alysson
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Conferir pacote e publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd dist
+          node <<'NODE'
+          const fs=require('fs'),c=require('crypto'),assert=require('assert/strict')
+          const meta=require('./update.json'),cfg=require('./canal.json')
+          assert.equal(cfg.repo,process.env.GITHUB_REPOSITORY)
+          assert.equal(meta.repo,cfg.repo)
+          assert.match(meta.version,/^\d+\.\d+\.\d+$/)
+          const b=Buffer.from(cfg.key,'base64')
+          const pub=c.createPublicKey({format:'jwk',key:{kty:'RSA',n:b.subarray(27).toString('base64url'),e:b.subarray(24,27).toString('base64url')}})
+          assert(c.verify('sha256',fs.readFileSync('update.json'),pub,fs.readFileSync('update.sig')))
+          assert.equal(c.createHash('sha256').update(fs.readFileSync('Alysson_Setup.exe')).digest('hex'),meta.sha256)
+          assert.equal(c.createHash('sha256').update(fs.readFileSync('Alysson.exe')).digest('hex'),meta.appSha256)
+          assert.equal(c.createHash('sha256').update(b).digest('hex'),'1d1620507c31c8560ef474913c1de92e0111f9eb141d9ad435a29e69fd67024b')
+          fs.writeFileSync('notes.md',meta.notes.map(s=>'- '+s).join('\n'))
+          NODE
+          version=$(node -p "require('./update.json').version")
+          build=$(node -p "require('./update.json').build")
+          gh release create "v$version-build.$build" Alysson_Setup.exe Alysson.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Alysson's Browser $version" --notes-file notes.md
+
