@@ -1,25 +1,24 @@
 name: Preparar versão estável
 on:
-  workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/assinar.yml']
+    paths: ['.github/release-source']
 permissions:
   contents: read
 concurrency:
   group: publicar-aether
-  cancel-in-progress: ${{ contains(github.event.head_commit.message, '[substituir teste 10111]') }}
+  cancel-in-progress: false
 jobs:
   preparar:
-    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10111]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: contains(github.event.head_commit.message, '[publicar]') && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
       source: ${{ steps.source.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event_name == 'push' && '59e0de09484344bc80f9eef9388a9dcbaabbd33b' || 'fonte/estavel' }}
+          ref: fonte/estavel
           persist-credentials: false
       - name: Verificar compilação
         id: source
@@ -27,6 +26,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          requested=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/release-source?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json')
+          test "$(git rev-parse HEAD)" = "$requested" || { echo 'Revise a fonte e atualize .github/release-source.'; exit 1; }
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           mkdir -p build
           if git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/canal; then
@@ -40,23 +41,30 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix nsis nlohmann-json3-dev
-          sed '/^[$]CXX -std/,$d' native/compilar.sh > native/dependencias.sh
+          sed '/^[$]CXX .*native\/main.cpp/,$d' native/compilar.sh > native/dependencias.sh
           bash native/dependencias.sh
           export CXX=x86_64-w64-mingw32-g++-posix
           tail -4 native/compilar.sh | bash -e &
           compiler=$!
-          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
+          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o build/messages.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
           wait "$compiler"
+      - name: Testar interface com Playwright
+        env:
+          CHROME: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-fund --no-audit playwright@1.56.1
+          bash native/test-ui.sh
       - name: Compilar a edição ARM64
         run: bash native/arm.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: diagnostico
           retention-days: 1
           path: |
             build/validar.exe
             build/WebView2Loader.dll
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: candidato
           retention-days: 1
@@ -71,15 +79,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.preparar.outputs.source }}
           path: source
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: candidato
           path: build
@@ -92,7 +100,7 @@ jobs:
           cp source/native/release.json native/release.json
           node native/editor.cjs assinar "$GITHUB_REPOSITORY"
           node native/verify_release.cjs build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: assinado
           retention-days: 1
@@ -102,19 +110,19 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 7
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: diagnostico
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: assinado
           path: Simulacao
-      - name: Testar downloads reais pelo WebView2
+      - name: Testar perfis, cookies e downloads no WebView2
         run: .\validar.exe --files
       - name: Testar instalação e remoção do AdBlock
         if: always() && hashFiles('validar.exe') != ''
         run: .\validar.exe --store
-      - name: Validar assinatura e troca do executável em pasta descartável
+      - name: Testar painel, adiamento, senhas, assinatura e manutenção
         if: always() && hashFiles('validar.exe') != ''
         run: |
           curl.exe -fsSL --retry 2 https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest/download/Aether_Setup.exe -o previous.exe
@@ -138,7 +146,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 7
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: assinado
       - name: Conferir assinatura do instalador do WebView2
@@ -266,15 +274,15 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.preparar.outputs.source }}
           path: source
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: assinado
           path: build

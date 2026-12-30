@@ -1,7 +1,7 @@
 # Privacy Policy — Aether Browser
 
 **Last updated: December 30, 2026**  
-**Applies to: Aether Browser Beta 1.0 for Windows (build 10111)**
+**Applies to: Aether Browser Beta 1.0 for Windows (build 10112)**
 
 Aether Browser is an independent desktop browser maintained through the [Aether Browser project](https://github.com/UserMsOficial/Alysson-s-bowser) by GitHub user [UserMsOficial](https://github.com/UserMsOficial). This policy explains how the browser handles information, what is stored on your device, and when information is sent to external services.
 
@@ -23,6 +23,10 @@ Depending on your usage and settings, Aether Browser may store:
 - Diagnostic information, including application and runtime events, error codes, timestamps and performance measurements.
 
 The browser profile is normally stored in `%LOCALAPPDATA%\AetherBrowser`. Upgraded installations may retain their previous profile directory. The browser uses Windows Data Protection API (DPAPI) under the current Windows user account to protect its saved profile and backup, download records, background transfer records and extension metadata. WebView2 separately manages cookies, passwords, cache and other website data. Not every local file is encrypted by Aether Browser.
+
+Password import is optional. The browser reads a local CSV and stores accepted HTTPS credentials in a separate DPAPI-protected vault (passwords.dat). Passwords are shown on request for a matching site in the default identity, without autofill. Someone with access to your unlocked Windows account may view them. Clearing passwords for Default or All also removes the vault. The source CSV remains unchanged. Delete it when no longer needed. Exported bookmark HTML is unencrypted and may contain private links.
+
+Deferring an update stores its build number and reminder time locally. The panel uses its own profile during sign-in with supported identity providers such as Google, Microsoft and Apple. Those providers receive requests during sign-in.
 
 General autofill is disabled by the application. Password saving is off by default in the standard profile and can be enabled in settings. Additional browsing identities and isolated tabs do not use the application's standard password-saving option.
 
@@ -88,6 +92,7 @@ Locally saved information remains on your device until removed through applicabl
 Depending on your settings and profile, you can:
 
 - Disable local history recording or clear browsing history and the saved session on normal exit.
+- Choose one identity or all to clear site data, cache, stored passwords or permission settings. Open sites can create new data. Private windows manage their own temporary profiles.
 - Remove bookmarks, clear download history, disable password saving and clear saved passwords.
 - Clear WebView2 site data and cache, and reset site settings and permissions. Clearing site data may sign you out.
 - Disable optional weather, preconnection, filter-list updates and store extension updates.

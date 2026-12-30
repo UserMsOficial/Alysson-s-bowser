@@ -23,3 +23,14 @@ As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. E
 ## Desenvolvimento
 
 [Fontes](https://github.com/UserMsOficial/Alysson-s-bowser/tree/fonte/estavel) · [API interna](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/docs/API.md) · [Guia de contribuição](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/CONTRIBUTING.md)
+
+## Beta 1.0 · Build 10112
+
+- Limpe uma identidade ou todas, incluindo o painel ChatGPT.
+- Adie uma atualização por 24 horas.
+- Exporte favoritos em HTML e importe senhas de sites HTTPS em CSV.
+- Na identidade padrão, use o ícone de chave para consultar a senha. Apague o CSV quando terminar.
+
+Instalações antigas em pastas protegidas podem precisar do instalador uma vez para substituir o auxiliar de atualização.
+
+[Privacidade](PRIVACY.md) · [Direitos reservados](LICENSE)
