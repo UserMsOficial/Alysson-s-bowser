@@ -1,12 +1,15 @@
 name: Preparar versão estável
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/assinar.yml']
 permissions:
   contents: read
 concurrency: publicar-alysson
 jobs:
   preparar:
-    if: github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10104]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -32,6 +35,14 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix nsis nlohmann-json3-dev
           bash native/compilar.sh
+          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico
+          retention-days: 1
+          path: |
+            build/validar.exe
+            build/WebView2Loader.dll
       - uses: actions/upload-artifact@v4
         with:
           name: candidato
@@ -40,12 +51,10 @@ jobs:
             build/Alysson.exe
             build/Alysson_Setup.exe
             build/canal.json
-  publicar:
+  assinar:
     needs: preparar
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,12 +77,64 @@ jobs:
           cp source/native/release.json native/release.json
           node native/editor.cjs assinar "$GITHUB_REPOSITORY"
           node native/verify_release.cjs build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assinado
+          retention-days: 1
+          path: build/
+  windows:
+    needs: assinar
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: diagnostico
+      - uses: actions/download-artifact@v4
+        with:
+          name: assinado
+          path: Simulacao
+      - name: Testar downloads reais pelo WebView2
+        run: .\validar.exe --files
+      - name: Testar instalação e remoção do AdBlock
+        if: always() && hashFiles('validar.exe') != ''
+        run: .\validar.exe --store
+      - name: Validar assinatura e troca do executável em pasta descartável
+        if: always() && hashFiles('validar.exe') != ''
+        run: |
+          curl.exe -fsSL --retry 2 https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest/download/Alysson.exe -o Alysson.exe
+          if ($LASTEXITCODE -ne 0) { throw "Download da versão anterior falhou" }
+          Copy-Item Simulacao/canal.json canal.json
+          .\validar.exe
+  publicar:
+    needs: [preparar, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preparar.outputs.source }}
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: assinado
+          path: build
       - name: Publicar arquivos verificados
         env:
           GH_TOKEN: ${{ github.token }}
           REV: ${{ needs.preparar.outputs.source }}
         run: |
           set -euo pipefail
+          cp source/native/release.json native/release.json
+          node native/verify_release.cjs build
+          gh release download -p update.json --dir anterior
+          node -e "require('assert')(require('./build/update.json').build>require('./anterior/update.json').build)"
           version=$(node -p "require('./build/update.json').version")
           build=$(node -p "require('./build/update.json').build")
           tag="v$version-build.$build"
