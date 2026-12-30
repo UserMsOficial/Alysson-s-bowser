@@ -1,7 +1,7 @@
 # Publicação do Aether Browser
 
 1. No ramo fonte/estavel, aumente build em native/release.json, mantenha Beta 1.0 e atualize as notas nos dois idiomas e os recursos de versão.
-2. Acione assinar.yml no ramo main. A automação compila, executa os testes de interface, assina o manifesto, testa Windows x64 e ARM64 e confere os pacotes baixados.
+2. Salve o SHA completo do commit aprovado de fonte/estavel em .github/release-source no ramo main. Use [publicar] na mensagem do commit ou acione assinar.yml manualmente. A automação compila, executa os testes de interface, assina o manifesto, testa Windows x64 e ARM64 e confere os pacotes baixados.
 3. A versão pública inclui somente Aether_Setup.exe e Aether_Setup_ARM64.exe. O ramo canal contém canal.json, update.json e update.sig. Nunca edite o manifesto assinado manualmente.
 4. Confira a assinatura e o conteúdo extraído dos dois instaladores com native/verify_release.cjs. A assinatura do manifesto não fornece certificação Authenticode.
 

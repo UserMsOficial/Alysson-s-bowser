@@ -28,7 +28,7 @@ O modo econômico solicita a suspensão de abas inativas. O WebView2 avalia se a
 O painel opcional do ChatGPT só carrega ao abrir. Usa uma sessão separada, sem acesso automático às abas. O serviço pode exigir login.
 
 Atualizações
-A janela principal verifica o GitHub na abertura e a cada seis horas. Quando uma atualização assinada estiver disponível, selecione Atualizar e reiniciar para continuar. Aguarde os downloads em andamento ou cancele-os. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar o aplicativo. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
+A janela principal verifica o GitHub na abertura e a cada seis horas. Quando uma atualização assinada estiver disponível, selecione Atualizar e reiniciar ou Adiar por 24 horas. Aguarde os downloads em andamento ou cancele-os. O navegador verifica a assinatura do manifesto e a integridade dos arquivos antes da troca. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
 
 Suporte
 F8 abre logs.txt na pasta do aplicativo ou, sem permissão de escrita, no perfil. Se a interface não responder, aguarde o aviso de recuperação. O parâmetro --recovery permite abrir a janela simplificada. A desinstalação pelo Windows preserva os dados do perfil e o WebView2 compartilhado.
