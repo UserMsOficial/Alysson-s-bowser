@@ -33,4 +33,6 @@ jobs:
           fs.writeFileSync('notes.md',meta.notes.map(s=>'- '+s).join('\n'))
           NODE
           version=$(node -p "require('./update.json').version")
-          gh release create "v$version" Alysson_Setup.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Alysson's Browser $version" --notes-file notes.md
+          build=$(node -p "require('./update.json').build")
+          gh release create "v$version-build.$build" Alysson_Setup.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Alysson's Browser $version" --notes-file notes.md
+
