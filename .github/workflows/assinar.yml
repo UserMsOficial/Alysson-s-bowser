@@ -163,7 +163,7 @@ jobs:
           using System;
           using System.Runtime.InteropServices;
           public static class WizardTest {
-          [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls,string text);
+          [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls,IntPtr text);
           [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
           [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
           [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
@@ -178,7 +178,8 @@ jobs:
            if ('${{ matrix.cpu }}' -ne 'x64') {return}
            $r=New-Object WizardTest+RECT
            [void][WizardTest]::GetClientRect($hwnd,[ref]$r)
-           $bitmap=New-Object Drawing.Bitmap($r.right,$r.bottom)
+           if ($r.right -lt 1 -or $r.bottom -lt 1) {throw "Invalid wizard dimensions"}
+           $bitmap=[Drawing.Bitmap]::new($r.right,$r.bottom)
            $g=[Drawing.Graphics]::FromImage($bitmap)
            $dc=$g.GetHdc()
            [void][WizardTest]::PrintWindow($hwnd,$dc,1)
@@ -194,8 +195,8 @@ jobs:
           $setup=Start-Process ".\Aether_Setup${{ matrix.suffix }}.exe" -PassThru
           for ($i=0;$i -lt 150;$i++){
            Start-Sleep -Milliseconds 100
-           $hwnd=[WizardTest]::FindWindow('AetherSetup110',$null)
-           if ($hwnd -and [WizardTest]::GetDlgItem($hwnd,11)){break}
+           $hwnd=[WizardTest]::FindWindow('AetherSetup110',[IntPtr]::Zero)
+           if ($hwnd -ne [IntPtr]::Zero -and [WizardTest]::GetDlgItem($hwnd,11) -ne [IntPtr]::Zero){break}
           }
           if ($i -eq 150) {throw "No wizard. Exit code $($setup.ExitCode)"}
           $lang=[WizardTest]::GetDlgItem($hwnd,13)
@@ -209,7 +210,7 @@ jobs:
           Capture-Wizard 'progress'
           for ($i=0;$i -lt 900;$i++){
            Start-Sleep -Milliseconds 100
-           if ([WizardTest]::GetDlgItem($hwnd,15)){break}
+           if ([WizardTest]::GetDlgItem($hwnd,15) -ne [IntPtr]::Zero){break}
           }
           if ($i -eq 900) {throw 'No completion screen'}
           Capture-Wizard 'end'
