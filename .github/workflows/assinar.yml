@@ -1,0 +1,84 @@
+name: Preparar versão estável
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: publicar-alysson
+jobs:
+  preparar:
+    if: github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      source: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fonte/estavel
+          persist-credentials: false
+      - name: Verificar compilação
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          mkdir -p build
+          gh release download --pattern canal.json --pattern update.json --dir build
+          node -e "const a=require('assert/strict');a(require('./native/release.json').build>require('./build/update.json').build);const b=Buffer.from(require('./build/canal.json').key,'base64');a.equal(require('crypto').createHash('sha256').update(b).digest('hex'),'957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560')"
+      - name: Compilar para Windows x64
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix nsis nlohmann-json3-dev
+          bash native/compilar.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidato
+          retention-days: 1
+          path: |
+            build/Alysson.exe
+            build/Alysson_Setup.exe
+            build/canal.json
+  publicar:
+    needs: preparar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preparar.outputs.source }}
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: candidato
+          path: build
+      - name: Assinar e conferir
+        env:
+          ALYSSON_KEY: ${{ secrets.ALYSSON_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$ALYSSON_KEY" || { echo 'Configure ALYSSON_KEY nos segredos do repositório.'; exit 1; }
+          cp source/native/release.json native/release.json
+          node native/editor.cjs assinar "$GITHUB_REPOSITORY"
+          node native/verify_release.cjs build
+      - name: Publicar arquivos verificados
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REV: ${{ needs.preparar.outputs.source }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./build/update.json').version")
+          build=$(node -p "require('./build/update.json').build")
+          tag="v$version-build.$build"
+          node -e "console.log(require('./build/update.json').notes.map(n=>'- '+n).join('\\n'))" >notes.md
+          gh release create "$tag" --draft --target "$REV" --title "Alysson's Browser $version ($build)" --notes-file notes.md build/{Alysson.exe,Alysson_Setup.exe,canal.json,update.json,update.sig}
+          gh release download "$tag" --dir check
+          node native/verify_release.cjs check
+          gh release edit "$tag" --draft=false --latest
