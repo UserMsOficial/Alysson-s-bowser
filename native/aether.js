@@ -36,15 +36,6 @@ function splitView(){
  if(cur().type!=='web'||!other)return toast('Abra dois sites para dividir a janela.');
  if(assistant)chat();split=other.id;if(!other.live){other.live=true;post('go',{id:split,url:other.url,space:other.space||0})}layout()
 }
-function suggestions(){
- let term=addr.value.toLowerCase().trim(),r=$('#rail');choice=-1;matches=[];
- if(!priv&&term)for(let row of [...stars,...historyRows]){
-  if(!/^https?:\/\//i.test(row.url)||matches.some(a=>a.url===row.url)||!(String(row.title)+' '+row.url).toLowerCase().includes(term))continue;
-  matches.push(row);if(matches.length===5)break
- }
- r.replaceChildren();panel=matches.length?'suggest':'';r.hidden=!panel;
- for(let row of matches){let b=document.createElement('button');b.className='hint';b.textContent=(row.title||'Página')+'　·　'+row.url;siteIcon(b,row.url);b.onmousedown=e=>{e.preventDefault();go(row.url)};r.append(b)}layout()
-}
 addr.addEventListener('input',suggestions);
 addr.addEventListener('blur',()=>{if(panel==='suggest'){panel='';$('#rail').hidden=true;layout()}});
 addr.addEventListener('keydown',e=>{

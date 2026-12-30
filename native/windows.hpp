@@ -5,7 +5,7 @@ UINT toolbarMessage=RegisterWindowMessageW(L"TaskbarButtonCreated");
 int startAction=0;
 Ptr<ITaskbarList3> taskbar;
 void shellAction(int n){
- if(locked||recovery||n<1||n>4)return;
+ if(locked||recovery||n<1||n>5)return;
  if(!painted){startAction=n;return;}
  send({{"event","windows"},{"action",n}});
 }

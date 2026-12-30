@@ -104,6 +104,7 @@ void downloads(){
  for(auto&t:release)if(!t->dead&&!pendingDownload(t))t->close();
  records=rows;if(dirty)persistTransfers();
  J combined=previous;for(auto&r:rows)if(r["temporary"]!=true)combined.push_back(r);
+ for(size_t i=combined.size()>80?combined.size()-80:0;i<combined.size();++i)combined[i]["bmp"]=typeBitmap(combined[i].value("path",""));
  send({{"event","jobs"},{"items",combined}});
  if(busy)SetTimer(win,3,1000,nullptr);else KillTimer(win,3);
 }

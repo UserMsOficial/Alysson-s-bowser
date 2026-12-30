@@ -1,8 +1,8 @@
-# Distribuição do Aether Browser
+# Publicação do Aether Browser
 
-1. No ramo fonte/estavel, altere native/release.json. Use a versão visível Beta 1.0, aumente build e resuma as mudanças em notes. Rode os testes e envie o código.
-2. Em main, execute o fluxo assinar.yml pelo GitHub Actions. Ele compila o ramo de fontes, assina o manifesto com o segredo AETHER_KEY já configurado, testa no Windows x64 e ARM64 em pasta descartável e promove a versão no GitHub Releases. Não publique a chave privada.
-3. Confira o manifesto, a assinatura e os arquivos no canal latest usando native/verify_release.cjs. Os nomes antigos ainda atendem aos clientes anteriores. A impressão digital da chave pública está fixada no verificador.
-4. O instalador público fica em https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest/download/Aether_Setup.exe. O fluxo publicar.yml destina-se somente a pacotes já assinados no diretório dist.
+1. No ramo fonte/estavel, aumente build em native/release.json, mantenha Beta 1.0 e atualize as notas nos dois idiomas e os recursos de versão.
+2. Acione assinar.yml no ramo main. A automação compila, usa a chave AETHER_KEY configurada nos segredos, testa Windows x64 e ARM64 e confere os pacotes baixados.
+3. A versão pública inclui somente Aether_Setup.exe e Aether_Setup_ARM64.exe. O ramo canal contém canal.json, update.json e update.sig. Nunca edite o manifesto assinado manualmente.
+4. Confira a assinatura e o conteúdo extraído dos dois instaladores com native/verify_release.cjs. A assinatura do manifesto não fornece certificação Authenticode.
 
-A assinatura do manifesto e a certificação Authenticode do Windows são independentes.
+O primeiro acesso a partir da compilação 10107 ou anterior requer fechar o navegador e executar o instalador da nova versão no mesmo diretório. A partir de 10108 o aplicativo verifica o instalador, extrai a carga em pasta temporária e verifica o executável antes da troca.

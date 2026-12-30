@@ -1,0 +1,35 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('fs')
+;(async()=>{
+ const b=await chromium.launch({executablePath:process.env.CHROME})
+ try{
+ const p=await b.newPage({viewport:{width:1365,height:768}})
+ const errors=[]
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+ p.setDefaultTimeout(4000)
+ await p.addInitScript(()=>{
+  window.messages=[];window.chrome=window.chrome||{};window.chrome.webview={postMessage:m=>{messages.push(m);if(m.cmd==='ready')setTimeout(()=>window.emit({event:'init',data:{},english:true,osEnglish:true,arch:'ARM64',priv:false}),1)},addEventListener:(k,f)=>window.emit=data=>f({data})}
+ })
+ await p.goto('file://'+process.cwd()+'/native/packed.html')
+ await p.waitForSelector('#query')
+ await p.evaluate(()=>historyRows=[{title:'WhatsApp',url:'https://web.whatsapp.com/'}])
+ await p.focus('#address')
+ await p.keyboard.type('w')
+ assert.deepEqual(await p.evaluate(()=>[addr.value,addr.selectionStart,addr.selectionEnd]),['web.whatsapp.com',1,16])
+ await p.keyboard.press('Backspace')
+ assert.equal(await p.inputValue('#address'),'w')
+ await p.keyboard.press('Escape')
+ await p.evaluate(()=>{page('extensions');emit({event:'extensions',items:[{id:'abc',name:'Example',version:'1.2',on:true,description:'<img onerror=x>',permissions:'tabs'}]})})
+ assert.equal(await p.locator('.addon img').count(),0)
+ await p.locator('.addon summary').click()
+ assert.equal(await p.locator('.addon pre').innerText(),'tabs')
+ await p.locator('.addon [role=switch]').click()
+ assert(await p.evaluate(()=>messages.some(x=>x.cmd==='ext'&&!x.on&&x.key==='abc')))
+ await p.evaluate(()=>{page('jobs');emit({event:'jobs',items:[{id:1,path:'Aether_Setup.exe',state:'Concluído',n:1,url:'https://example.org/',date:'today'}]})})
+ assert.equal(await p.locator('#items img.fileGlyph').count(),1)
+ assert.equal(await p.locator('.sel svg').count(),1)
+ await p.evaluate(()=>quick('jobs'))
+ assert.equal(await p.locator('#rail img.fileGlyph').count(),1)
+ assert.deepEqual(errors,[])
+ console.log('OK: inline suggestion and deletion, extension controls, file and tab icons')
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -19,7 +19,7 @@ Unicode True
  OutFile "../build/Aether_Setup.exe"
 !endif
 Name "${BRAND}"
-VIProductVersion "1.0.0.10107"
+VIProductVersion "1.0.0.10108"
 VIAddVersionKey "ProductName" "Aether Browser"
 VIAddVersionKey "FileDescription" "Aether Browser"
 VIAddVersionKey "FileVersion" "Beta 1.0"
@@ -37,7 +37,7 @@ XPStyle on
 SetFont "Segoe UI" 10
 BrandingText "Aether Browser   •   Windows ${CPU}"
 InstallColors E9F5FF 121926
-ShowInstDetails show
+ShowInstDetails nevershow
 AutoCloseWindow false
 Var upgrading
 Var field
@@ -52,12 +52,11 @@ Var launch
 Var langBox
 Var lang
 Var prior
+Var importer
 Var settings
 Var defaults
 Page custom intro choose
-Page custom optionsPage leave
-Page custom review
-Page instfiles
+Page instfiles "" progress
 Page custom finish endPage
 UninstPage uninstConfirm
 UninstPage instfiles
@@ -67,10 +66,10 @@ LoadLanguageFile "${NSISDIR}\Contrib\Language files\PortugueseBR.nlf"
  LangString ${key} 1046 "${pt}"
  LangString ${key} 1033 "${en}"
 !macroend
-!insertmacro tr welcome "Bem-vindo ao Aether Browser" "Welcome to Aether Browser"
+!insertmacro tr welcome "Sua internet, mais leve e privada" "Lighter, more private browsing"
 !insertmacro tr setup "Preferências da instalação" "Installation preferences"
 !insertmacro tr check "Tudo pronto para instalar" "Ready to install"
-!insertmacro tr intro1 "01   |   Navegação e privacidade" "01   |   Browsing and privacy"
+!insertmacro tr intro1 "01 / 03    Aether Browser    •    Beta 1.0" "01 / 03    Aether Browser    •    Beta 1.0"
 !insertmacro tr intro2 "02   |   Atalhos e localização" "02   |   Shortcuts and location"
 !insertmacro tr intro3 "03   |   Revisão" "03   |   Review"
 !insertmacro tr pitch "Separe contas pessoais e de trabalho, consulte notícias e economize memória com abas suspensas." "Separate work and personal accounts, catch up on the news and reduce memory use with sleeping tabs."
@@ -85,7 +84,9 @@ LoadLanguageFile "${NSISDIR}\Contrib\Language files\PortugueseBR.nlf"
 !insertmacro tr summary "Aether Browser    /    Beta 1.0    /    Windows ${CPU}" "Aether Browser    /    Beta 1.0    /    Windows ${CPU}"
 !insertmacro tr runtime "Microsoft Edge WebView2 Evergreen será verificado e baixado se necessário. Conexão com a internet pode ser necessária." "Microsoft Edge WebView2 Evergreen will be checked and downloaded if missing. Internet access may be required."
 !insertmacro tr channel "Atualizações verificadas ao iniciar e a cada seis horas. Instale as atualizações para continuar usando o navegador." "Updates are checked at startup and every six hours. Install available updates to continue using the browser."
-!insertmacro tr done "Instalação concluída" "Setup complete"
+!insertmacro tr done "Tudo pronto!" "All set!"
+!insertmacro tr importData "Importar favoritos e histórico ao abrir" "Import bookmarks and history on launch"
+!insertmacro tr working "Instalando o Aether Browser" "Installing Aether Browser"
 !insertmacro tr doneText "Escolha sua identidade pela barra de endereço. Abra Notícias no menu e use Ctrl+Shift+A para localizar abas." "Choose an identity from the address bar. Open News from the menu and use Ctrl+Shift+A to find tabs."
 !insertmacro tr start "Abrir Aether Browser" "Launch Aether Browser"
 !insertmacro tr invalid "Escolha uma pasta válida com até 215 caracteres." "Choose a valid folder of up to 215 characters."
@@ -138,7 +139,7 @@ Function .onInit
   IfFileExists "$DESKTOP\${BRAND}.lnk" 0 +2
   StrCpy $makeLink 1
  ${EndIf}
- CreateFont $font "Segoe UI" 15 600
+ CreateFont $font "Segoe UI" 13 600
  CreateFont $small "Segoe UI" 9 400
 FunctionEnd
 !macro heading step title
@@ -168,10 +169,9 @@ FunctionEnd
 !macroend
 Function intro
  !insertmacro heading "$(intro1)" "$(welcome)"
- !insertmacro note 46 28 "$(pitch)" EDF3FF
- !insertmacro note 76 25 "$(shield)" 8ADAD2
- !insertmacro note 105 12 "$(language)   /   Language" C4D3E4
- ${NSD_CreateDropList} 8u 120u 276u 90u ""
+ !insertmacro note 39 24 "$(pitch)" C4D3E4
+ !insertmacro note 66 13 "Idioma / Language" 6FE4D1
+ ${NSD_CreateDropList} 101u 63u 185u 90u ""
  Pop $langBox
  ${NSD_CB_AddString} $langBox "$(os)"
  ${NSD_CB_AddString} $langBox "Português (Brasil)"
@@ -182,6 +182,19 @@ Function intro
  ${ElseIf} $lang == "en"
   ${NSD_CB_SelectString} $langBox "English"
  ${EndIf}
+ !insertmacro note 84 12 "$(dir)" 6FE4D1
+ ${NSD_CreateDirRequest} 8u 98u 219u 16u "$INSTDIR"
+ Pop $field
+ SetCtlColors $field F2F6FF 202B3B
+ ${NSD_CreateBrowseButton} 231u 97u 55u 18u "$(browse)"
+ Pop $0
+ ${NSD_OnClick} $0 browse
+ ${NSD_CreateCheckbox} 8u 124u 276u 16u "$(shortcut)"
+ Pop $shortcut
+ ${NSD_SetState} $shortcut $makeLink
+ SetCtlColors $shortcut EAF3FF 0D1421
+ GetDlgItem $0 $HWNDPARENT 1
+ SendMessage $0 ${WM_SETTEXT} 0 "STR:$(install)"
  nsDialogs::Show
 FunctionEnd
 Function choose
@@ -201,40 +214,8 @@ Function choose
    StrCpy $LANGUAGE 1046
   ${EndIf}
  ${EndIf}
-FunctionEnd
-Function optionsPage
- !insertmacro heading "$(intro2)" "$(setup)"
- !insertmacro note 43 14 "$(dir)" 6FE4D1
- ${NSD_CreateDirRequest} 8u 58u 219u 15u "$INSTDIR"
- Pop $field
- SetCtlColors $field F2F6FF 202B3B
- ${NSD_CreateBrowseButton} 231u 57u 55u 17u "$(browse)"
- Pop $0
- ${NSD_OnClick} $0 browse
- ${NSD_CreateCheckbox} 8u 81u 276u 14u "$(shortcut)"
- Pop $shortcut
- ${NSD_SetState} $shortcut $makeLink
- SetCtlColors $shortcut EAF3FF 0D1421
- ${NSD_CreateCheckbox} 8u 99u 276u 14u "$(default)"
- Pop $settings
- ${NSD_SetState} $settings $defaults
- SetCtlColors $settings EAF3FF 0D1421
- !insertmacro note 121 30 "$(profile)" A8BED7
- nsDialogs::Show
-FunctionEnd
-Function browse
- Pop $0
- ${NSD_GetText} $field $dest
- nsDialogs::SelectFolderDialog "$(dir)" "$dest"
- Pop $0
- ${If} $0 != error
-  ${NSD_SetText} $field "$0\Aether Browser"
- ${EndIf}
-FunctionEnd
-Function leave
  ${NSD_GetText} $field $INSTDIR
  ${NSD_GetState} $shortcut $makeLink
- ${NSD_GetState} $settings $defaults
  StrLen $0 $INSTDIR
  ${If} $0 < 4
  ${OrIf} $0 > 215
@@ -250,18 +231,66 @@ Function leave
  ${EndIf}
  ok:
 FunctionEnd
-Function review
- !insertmacro heading "$(intro3)" "$(check)"
- !insertmacro note 42 14 "$(summary)" 6FE4D1
- !insertmacro note 57 24 "$INSTDIR" F1F5FF
- !insertmacro note 86 30 "$(runtime)" C4D3E4
- !insertmacro note 119 32 "$(channel)" C4D3E4
- GetDlgItem $0 $HWNDPARENT 1
- SendMessage $0 ${WM_SETTEXT} 0 "STR:$(install)"
- nsDialogs::Show
+Function browse
+ Pop $0
+ ${NSD_GetText} $field $dest
+ nsDialogs::SelectFolderDialog "$(dir)" "$dest"
+ Pop $0
+ ${If} $0 != error
+  ${NSD_SetText} $field "$0\Aether Browser"
+ ${EndIf}
+FunctionEnd
+Function progress
+ FindWindow $dialog "#32770" "" $HWNDPARENT
+ SetCtlColors $dialog EDF3FF 0D1421
+ GetDlgItem $0 $dialog 1006
+ SetCtlColors $0 EAF3FF 0D1421
+ GetDlgItem $0 $dialog 1004
+ System::Call 'uxtheme::SetWindowTheme(p r0, w "", w "")'
+ SendMessage $0 0x409 0 0xD1E46F
+ SendMessage $0 0x2001 0 0x392B20
+ StrCpy $1 $dialog
+ System::Call 'user32::GetDlgItem(p r1,i 1006)p.r2'
+ SendMessage $2 ${WM_GETFONT} 0 0 $3
+ System::Call '* (i 0,i 0,i 0,i 0)p.r4'
+ System::Call 'user32::GetClientRect(p r1,p r4)'
+ System::Call '*$4(i,i,i.r5,i.r6)'
+ System::Free $4
+ IntOp $7 $5 / 30
+ IntOp $5 $5 - $7
+ IntOp $5 $5 - $7
+ IntOp $8 $6 / 3
+ IntOp $9 $6 / 5
+ System::Call 'user32::CreateWindowExW(i 0,w "STATIC",w "02 / 03     $(working)",i 0x50000000,i r7,i r8,i r5,i r9,p r1,p 0,p 0,p 0)p.r0'
+ SendMessage $0 ${WM_SETFONT} $font 1
+ SetCtlColors $0 F4F8FF 0D1421
+ IntOp $8 $8 + $9
+ System::Call 'user32::CreateWindowExW(i 0,w "STATIC",w "$(shield)",i 0x50000000,i r7,i r8,i r5,i r9,p r1,p 0,p 0,p 0)p.r0'
+ SetCtlColors $0 6FE4D1 172235
+ SendMessage $0 ${WM_SETFONT} $small 1
+ IntOp $8 $8 + $9
+ IntOp $9 $6 / 4
+ System::Call 'user32::CreateWindowExW(i 0,w "STATIC",w "$(runtime)",i 0x50000000,i r7,i r8,i r5,i r9,p r1,p 0,p 0,p 0)p.r0'
+ SetCtlColors $0 C4D3E4 172235
+ SendMessage $0 ${WM_SETFONT} $small 1
 FunctionEnd
 
 Section
+ ${GetParameters} $R0
+ ClearErrors
+ ${GetOptions} $R0 "/STAGE" $R1
+ ${IfNot} ${Errors}
+  IfSilent 0 invalidStage
+  SetOutPath "$EXEDIR"
+  IfFileExists "$EXEDIR\Aether.exe" invalidStage
+  SetOverwrite off
+  File /oname=Aether.exe "${APP}"
+  SetOverwrite on
+  Quit
+  invalidStage:
+  SetErrorLevel 3
+  Quit
+ ${EndIf}
  SetShellVarContext current
  InitPluginsDir
  SetOutPath "$PLUGINSDIR"
@@ -365,9 +394,15 @@ Section
 SectionEnd
 
 Function finish
- !insertmacro heading "$(summary)" "$(done)"
- !insertmacro note 52 38 "$(doneText)" ECF3FF
- ${NSD_CreateCheckbox} 8u 105u 275u 17u "$(start)"
+ !insertmacro heading "03 / 03     Aether Browser" "$(done)"
+ !insertmacro note 41 31 "$(doneText)" ECF3FF
+ ${NSD_CreateCheckbox} 8u 76u 275u 16u "$(default)"
+ Pop $settings
+ SetCtlColors $settings ECF3FF 0D1421
+ ${NSD_CreateCheckbox} 8u 96u 275u 16u "$(importData)"
+ Pop $importer
+ SetCtlColors $importer ECF3FF 0D1421
+ ${NSD_CreateCheckbox} 8u 116u 275u 17u "$(start)"
  Pop $launch
  SetCtlColors $launch ECF3FF 0D1421
  ${NSD_Check} $launch
@@ -376,8 +411,14 @@ Function finish
  nsDialogs::Show
 FunctionEnd
 Function endPage
+ ${NSD_GetState} $settings $defaults
  ${If} $defaults == 1
   ExecShell "open" "ms-settings:defaultapps"
+ ${EndIf}
+ ${NSD_GetState} $importer $0
+ ${If} $0 == 1
+  Exec '"$INSTDIR\Aether.exe" --import'
+  Return
  ${EndIf}
  ${NSD_GetState} $launch $0
  ${If} $0 == 1

@@ -20,9 +20,10 @@ void require(bool ok){if(!ok)throw runtime_error("update");}
 string get(const string &repo,const string& asset,size_t maxBytes,bool api=false){
  Internet session{WinHttpOpen(L"AetherBrowser",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
  require(session.h);WinHttpSetTimeouts(session.h,8000,8000,10000,18000);
- Internet server{WinHttpConnect(session.h,api?L"api.github.com":L"github.com",INTERNET_DEFAULT_HTTPS_PORT,0)};
+ bool metadata=!api&&(asset=="canal.json"||asset=="update.json"||asset=="update.sig");
+ Internet server{WinHttpConnect(session.h,metadata?L"raw.githubusercontent.com":api?L"api.github.com":L"github.com",INTERNET_DEFAULT_HTTPS_PORT,0)};
  require(server.h);
- auto path=wide(api?"/repos/"+repo:"/"+repo+"/releases/latest/download/"+asset);
+ auto path=wide(metadata?"/"+repo+"/canal/"+asset:api?"/repos/"+repo:"/"+repo+"/releases/latest/download/"+asset);
  Internet req{WinHttpOpenRequest(server.h,L"GET",path.c_str(),nullptr,WINHTTP_NO_REFERER,WINHTTP_DEFAULT_ACCEPT_TYPES,WINHTTP_FLAG_SECURE|WINHTTP_FLAG_REFRESH)};
  require(req.h);
  DWORD policy=WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
@@ -99,6 +100,25 @@ void configure(){
   channel=next;offer=J();event("idle");SetTimer(win,7,21600000,nullptr);
  }catch(...){toast("O arquivo de canal não pôde ser validado.");}
 }
+// The public release contains only installers. Verify before extraction,
+// then recheck the extracted payload before passing it to maintenance.
+string verifiedPayload(const J& info){
+ bool arm=string(asset)=="Aether_ARM64.exe";
+ auto setup=get(official,arm?"Aether_Setup_ARM64.exe":"Aether_Setup.exe",64*1024*1024);
+ require(hex(digest(setup))==info.at(arm?"arm64SetupSha256":"sha256").get<string>());
+ auto root=base/L"Updates";fs::create_directories(root);
+ auto dir=uniquePath(root);require(fs::create_directory(dir));
+ struct Cleanup{fs::path dir;~Cleanup(){error_code ec;fs::remove_all(dir,ec);}}cleanup{dir};
+ auto path=dir/L"Setup.exe";require(writeNew(path,setup));
+ STARTUPINFOW si{sizeof(si)};PROCESS_INFORMATION pi{};
+ wstring cmd=L"\""+path.wstring()+L"\" /S /STAGE";
+ require(CreateProcessW(path.c_str(),cmd.data(),nullptr,nullptr,FALSE,0,nullptr,dir.c_str(),&si,&pi));
+ CloseHandle(pi.hThread);auto result=WaitForSingleObject(pi.hProcess,120000);
+ DWORD code=1;GetExitCodeProcess(pi.hProcess,&code);CloseHandle(pi.hProcess);
+ require(result==WAIT_OBJECT_0&&code==0);
+ auto bytes=readSmall(dir/L"Aether.exe",64*1024*1024);
+ require(hex(digest(bytes))==info.at(hashField).get<string>());return bytes;
+}
 void install(string bytes,string meta,string signature){
  for(auto name:{L"AetherPrivate",L"AetherRecovery"})if(FindWindow(name,nullptr)){event("available");toast("Feche a janela privada ou de recuperação antes de atualizar.");return;}
  for(auto& j:jobs){COREWEBVIEW2_DOWNLOAD_STATE state{};j.op->get_State(&state);BOOL resume=FALSE;j.op->get_CanResume(&resume);if(resume||state==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS){event("available");toast("Aguarde a conclusão dos downloads.");return;}}
@@ -146,7 +166,7 @@ void check(bool download=false,bool silent=false){
    string bytes;
    if(download){
     require(info.at("build").get<int>()>current&&info.at("build").get<int>()>=prior.at("build").get<int>());
-    bytes=get(repo,asset,64*1024*1024);
+    bytes=verifiedPayload(info);
     require(hex(digest(bytes))==info.at(hashField).get<string>());
    }
    defer([trusted,info,current,download,bytes=move(bytes),data=move(data),signature=move(signature)]()mutable{

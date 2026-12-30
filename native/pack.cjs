@@ -1,6 +1,6 @@
 const fs=require('fs')
 const read=f=>fs.readFileSync(f,'utf8')
-fs.writeFileSync('packed.html',read('ui.html').replace('__LOGO__',fs.readFileSync('mark.png').toString('base64')).replace('</style>',()=>read('aether.css')+'\n</style>').replace('/*AETHER*/',()=>read('aether.js')+'\n'+read('navigation.js')+'\n'+read('experience.js')+'\n'+read('language.js')))
+fs.writeFileSync('packed.html',read('ui.html').replace('__LOGO__',fs.readFileSync('mark.png').toString('base64')).replace('</style>',()=>read('aether.css')+'\n</style>').replace('/*AETHER*/',()=>read('panels.js')+'\n'+read('aether.js')+'\n'+read('navigation.js')+'\n'+read('experience.js')+'\n'+read('language.js')))
 const hash=require('crypto').createHash('sha256')
 hash.update(fs.readFileSync('packed.html'))
 for(const name of ['easylist','easyprivacy']){

@@ -8,7 +8,7 @@ Navegador em C++20 para Windows com WebView2 Evergreen, controle de identidades 
 
 Escolha o instalador da arquitetura do Windows. A instalação é feita para a conta atual. O assistente acompanha o Windows em português ou inglês e permite alterar o idioma. O idioma alternativo é inglês. O navegador instalado se chama Aether.exe nas duas plataformas.
 
-Ao atualizar uma instalação antiga, o aplicativo pode executar uma vez o instalador verificado para corrigir a associação HTTP/HTTPS e os atalhos. O perfil antigo permanece em seu local de origem para preservar sessões e caminhos das extensões. Se a migração automática falhar, feche as janelas e use o instalador oficial no diretório registrado.
+Se você usa a compilação 10107 ou anterior, feche o navegador e execute o instalador uma vez na mesma pasta, preservando seu perfil. A partir de 10108 a atualização interna usa o ramo canal para metadados assinados e verifica tanto o instalador quanto o aplicativo extraído.
 
 As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. Esta versão ainda não tem certificado Authenticode. Mantenha as proteções do Windows ativas.
 

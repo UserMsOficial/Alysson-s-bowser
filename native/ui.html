@@ -48,7 +48,7 @@ function layout(){
 onresize=layout;
 function tabstrip(){
  let strip=$('#tabs'),left=strip.scrollLeft;
- strip.innerHTML=tabs.map(t=>'<div class="tab '+(t.id===selected?'sel ':'')+(t.sleep?'sleep':'')+'" data-id="'+t.id+'" draggable="true" title="'+esc(t.title||t.url||names[t.type])+'">'+(t.icon?'<img class="favicon" alt="" src="data:image/png;base64,'+t.icon+'">':'<i class="dot"></i>')+'<div class="grow clip">'+esc((t.mute?'∅  ':t.sleep?'☾  ':'')+(t.title||names[t.type]||t.url||'Carregando…'))+'</div><button title="Fechar">×</button></div>').join('');
+ strip.innerHTML=tabs.map(t=>'<div class="tab '+(t.id===selected?'sel ':'')+(t.sleep?'sleep':'')+'" data-id="'+t.id+'" draggable="true" title="'+esc(t.title||t.url||names[t.type])+'">'+(t.icon?'<img class="favicon" alt="" src="data:image/png;base64,'+t.icon+'">':tabGlyph(t.type))+'<div class="grow clip">'+esc((t.mute?'∅  ':t.sleep?'☾  ':'')+(t.title||names[t.type]||t.url||'Carregando…'))+'</div><button title="Fechar">×</button></div>').join('');
  decorate();showSpace();showShield();strip.scrollLeft=left;
  let t=cur();if(!t)return;
  $('#installStore').hidden=priv||!!t.space||t.type!=='web'||!/^https:\/\/chromewebstore\.google\.com\/detail\/(?:[^/?#]+\/)?[a-p]{32}\/?(?:[?#].*)?$/.test(t.url||'');
@@ -79,7 +79,7 @@ function go(s){
  else url=searchUrl(s.replace(/^\?/,''));
  addr.blur();let t=cur();let target=t.space===4?4:(assigned(url)||t.space||0);if((t.live||t.prior)&&target!==(t.space||0))return add(url,'web',true,target);Object.assign(t,{space:target,prior:null,type:'web',title:'',icon:'',url,live:true});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url,space:t.space});persistLater()
 }
-addr.onkeydown=e=>{if(e.key==='Enter')go(addr.value);if(e.key==='Escape'){addr.blur();tabstrip()}};addr.onfocus=()=>addr.select();
+addr.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go(addr.value);if(e.key==='Escape'){addr.blur();tabstrip()}};addr.onfocus=()=>addr.select();
 function favorite(){let {url,title}=cur();if(!url)return;if(priv)return toast('Favoritos privados não são salvos.');let i=stars.findIndex(s=>s.url===url);if(i<0)stars.unshift({url,title,date:Date.now()});else stars.splice(i,1);tabstrip();persist();toast(i<0?'Favorito salvo':'Favorito removido')}
 function chat(){if(!prefs.assistant)return;assistant=!assistant;post('chat',{on:assistant});layout()}
 function render(){
@@ -115,8 +115,7 @@ function items(){
  const btn=(txt,fn)=>'<button onclick="'+fn+'">'+txt+'</button>';
  let a='',b='';
  if(type==='extensions'){
- a='<strong>'+esc(s.name)+'</strong><small>'+esc(s.id)+'</small>';
- b=btn(s.on?'Desativar':'Ativar','extension('+i+',false)')+btn('Remover','extension('+i+',true)');
+ html+=extensionCard(s,i);return;
  }else if(type==='jobs'){
  let id=Number(s.id);if(!Number.isSafeInteger(id))return;
  if(s.state==='Concluído'&&!s.extension)b+=btn('Abrir arquivo','job('+id+',5)')+btn('SHA-256','job('+id+',6)');
@@ -128,7 +127,7 @@ function items(){
  a='<strong>'+esc(s.title||s.url)+'</strong><small>'+esc(new Date(s.date).toLocaleString('pt-BR'))+'　•　'+esc(s.url)+'</small>';
  b=btn('Abrir','entry('+i+',0)')+btn('Copiar','entry('+i+',1)')+btn('×','entry('+i+',2)');
  }
- html+='<div class="tile"><div class="grow">'+a+'</div>'+b+'</div>'
+ html+='<div class="tile">'+(type==='jobs'?fileGlyph(s):'')+'<div class="grow">'+a+'</div>'+b+'</div>'
  });
  $('#items').innerHTML=(html||'<div class="empty">Nenhum item para mostrar.</div>')+(count>limit?'<button class="soft" onclick="limit+=80;items()">Mostrar mais</button>':'')
 }
@@ -225,10 +224,10 @@ function quick(type){
  if(priv&&type==='history')return toast('O histórico está desativado.');
  if(panel===type)return select(selected);
  panel=type;
- if(type==='jobs')post('jobs');
+ if(type==='jobs'){post('jobs');return recentJobs()}
  let row=$('#rail');row.hidden=false;
  let s=type==='jobs'?jobs.at(-1):type==='stars'?stars[0]:historyRows[0];
- row.innerHTML=`<b>${names[type]}</b><small class="grow clip">${s?esc(s.path?s.state+' · '+s.path:s.title||s.url):'Nenhum item'}</small>${type==='jobs'?`<button onclick="post('folder')">Escolher pasta</button>`:''}<button onclick="page('${type}')">Expandir ↗</button><button onclick="select(selected)">×</button>`;layout()
+ row.innerHTML=`<b>${names[type]}</b>${s?.path?fileGlyph(s):''}<small class="grow clip">${s?esc(s.path?s.state+' · '+s.path:s.title||s.url):'Nenhum item'}</small>${type==='jobs'?`<button onclick="post('folder')">Escolher pasta</button>`:''}<button onclick="page('${type}')">Expandir ↗</button><button onclick="select(selected)">×</button>`;layout()
 }
 function menu(){
  if(panel==='menu')return select(selected);
@@ -315,7 +314,7 @@ bridge.addEventListener('message',({data:m})=>{
  }
  if(m.event==='jobs'){
  jobs=m.items;if(cur().type==='jobs'&&panel!=='menu')items();
- if(panel==='jobs'&&jobs.length)$('#rail small').textContent=jobs.at(-1).state+' · '+jobs.at(-1).path
+ if(panel==='jobs')recentJobs()
  }
  if(m.event==='extensions'){ext=m.items;if(cur().type==='extensions'&&!panel)items()}
 });

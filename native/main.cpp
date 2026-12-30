@@ -234,6 +234,7 @@ void privacy(){
 #include "crx3.hpp"
 namespace store{void start(string);bool active();}
 #include "transfers.hpp"
+#include "details.hpp"
 #include "downloads.hpp"
 #include "persistent.hpp"
 void extensions(){
@@ -241,8 +242,8 @@ void extensions(){
  profile->GetBrowserExtensions(CB(ProfileGetBrowserExtensionsCompletedHandler,[](HRESULT hr,ICoreWebView2BrowserExtensionList*l){
   if(!l||FAILED(hr)){toast("Extensões indisponíveis neste runtime.");return;}
   UINT n=0;l->get_Count(&n);exts.clear();J a=J::array();
-  for(UINT i=0;i<n;i++){Ptr<Ext> e;l->GetValueAtIndex(i,&e);if(!e)continue;BOOL on=0;e->get_IsEnabled(&on);string id=READ(e,Id);exts[id]=e;a.push_back({{"id",id},{"name",READ(e,Name)},{"on",bool(on)}});}
-  send({{"event","extensions"},{"items",a}});
+  for(UINT i=0;i<n;i++){Ptr<Ext> e;l->GetValueAtIndex(i,&e);if(!e)continue;BOOL on=0;e->get_IsEnabled(&on);string id=READ(e,Id);exts[id]=e;J row=identities.contains(id)&&identities[id].is_object()?identities[id]:J::object();row["id"]=id;row["name"]=READ(e,Name);row["on"]=bool(on);a.push_back(move(row));}
+  managedDetails(a);send({{"event","extensions"},{"items",a}});
  }));
 }
 wstring pick(bool folder){
@@ -309,7 +310,6 @@ void addExtFile(const fs::path& file,bool archive){
  }catch(...){toast("Não foi possível extrair a extensão.");}
 }
 set<string> installing;
-J identities=J::object();
 bool duplicate(string name,string storeId){
  if(installing.contains(name)||(!storeId.empty()&&(installing.contains(storeId)||exts.contains(storeId))))return true;
  for(auto&[id,e]:exts){
@@ -353,11 +353,11 @@ void offerExtension(fs::path path,shared_ptr<ImportFolder> temp,string storeId,b
  auto version=j.value("version","");
  installing.insert(title);if(!storeId.empty())installing.insert(storeId);
  temp->keep=true;
- auto hr=profile->AddBrowserExtension(path.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[temp,title,storeId,version](HRESULT hr,Ext*e){
+ auto hr=profile->AddBrowserExtension(path.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[temp,title,storeId,version,builtin,path](HRESULT hr,Ext*e){
   installing.erase(title);installing.erase(storeId);
   if(FAILED(hr)||!e){temp->keep=false;checked("Instalar extensao",hr);toast("O WebView2 não aceitou a extensão.");extensions();return;}
   string id=READ(e,Id);exts[id]=e;
-  identities[id]={{"title",title},{"store",storeId},{"version",version}};writeJson(base/L"extensions.json",identities);
+  identities[id]={{"title",title},{"store",storeId},{"version",version},{"builtin",builtin}};if(temp->root.empty())describe(identities[id],path);writeJson(base/L"extensions.json",identities);
   if(!temp->root.empty()){
    ofstream marker(temp->root/L"extension.id",ios::binary);marker<<id;marker.close();
    if(marker)cleanManagedExtension(id,temp->root);
@@ -728,7 +728,7 @@ void command(J m){
    }));
    if(FAILED(hr))toast("Não foi possível iniciar a remoção.");
   }
-  else exts[key]->Enable(m.value("on",false),CB(BrowserExtensionEnableCompletedHandler,[](HRESULT){extensions();}));
+  else if(FAILED(exts[key]->Enable(m.value("on",false),CB(BrowserExtensionEnableCompletedHandler,[](HRESULT hr){if(FAILED(hr))toast("Falha ao alterar a extensão.");extensions();}))))toast("Falha ao alterar a extensão.");
  }else if(cmd=="clear"){
   if(!profile){if(!tabs.count(0))create(0);toast("Preparando perfil. Clique novamente para limpar.");return;}
   string kind=m.value("kind","all");
@@ -802,7 +802,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arg,int){
  recovery=wstring(arg)==L"--recovery";priv=wstring(arg)==L"--private";
  int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
  if(argv&&argc==2&&http(utf(argv[1]))&&wcslen(argv[1])<8192)incoming=utf(argv[1]);if(argv)LocalFree(argv);
- startAction=wstring(arg)==L"--news"?3:wstring(arg)==L"--timeline"?4:wstring(arg)==L"--newtab"?1:0;
+ startAction=wstring(arg)==L"--import"?5:wstring(arg)==L"--news"?3:wstring(arg)==L"--timeline"?4:wstring(arg)==L"--newtab"?1:0;
  HANDLE lock=CreateMutex(nullptr,FALSE,recovery?L"Local\\AetherRecoveryWin":priv?L"Local\\AetherPrivateWin":L"Local\\AetherMainWin");
  if(GetLastError()==ERROR_ALREADY_EXISTS){auto h=FindWindow(recovery?L"AetherRecovery":priv?L"AetherPrivate":L"AetherMain",nullptr);if(h){if(startAction)PostMessage(h,taskMessage,startAction,0);if(!incoming.empty()){COPYDATASTRUCT d{0xAE10,(DWORD)incoming.size(),incoming.data()};SendMessageTimeoutW(h,WM_COPYDATA,0,(LPARAM)&d,SMTO_ABORTIFHUNG,3000,nullptr);}if(IsIconic(h))ShowWindow(h,SW_RESTORE);SetForegroundWindow(h);}return 0;}
  HRESULT oleResult=OleInitialize(nullptr);SetCurrentProcessExplicitAppUserModelID(appId);

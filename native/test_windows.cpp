@@ -93,13 +93,13 @@ bool runtimeTest(const fs::path& folder){
    if(st==COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED){
     auto file=fs::path(wide(READ(op,ResultFilePath)));
     require(fs::equivalent(file.parent_path(),folder));
-    auto data=readSmall(file,100000);
+    auto data=readSmall(file,32*1024*1024);
     if(stage==0){
      require(data=="Aether transfer");cout<<"Blob TXT download and destination OK"<<endl;
      ++stage;
-     status(tab->v->Navigate(L"https://github.com/UserMsOficial/Alysson-s-bowser/releases/download/v1.1.0-build.10103/update.json"));
+     status(tab->v->Navigate(L"https://github.com/UserMsOficial/Alysson-s-bowser/archive/d224d638cd30f467757c056610c4edd0b9947857.zip"));
     }else{
-     require(J::parse(data).at("build")==10103);cout<<"HTTPS download with redirects and JSON content OK"<<endl;ok=true;break;
+     require(data.starts_with("PK"));cout<<"HTTPS download with redirects and ZIP content OK"<<endl;ok=true;break;
     }
    }
   }

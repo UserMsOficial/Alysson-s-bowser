@@ -8,7 +8,7 @@ Siga [a compilação](native/COMPILAR.md). Para testar a interface, instale Play
 
 ```bash
 set -e
-for suite in test_release test_beta test_107 diagnostico teste; do
+for suite in test_release test_beta test_107 test_108 diagnostico teste; do
   node "native/$suite.cjs"
 done
 ```

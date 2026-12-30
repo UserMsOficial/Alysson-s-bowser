@@ -1,20 +1,18 @@
 {
- "build":10107,
- "version":"Beta 1.0",
- "notes":[
-  "Aether Browser agora usa o mesmo nome na interface, nos atalhos, no instalador e nos aplicativos padrão do Windows.",
-  "O instalador acompanha o idioma do Windows. Escolha português ou inglês na instalação ou nas configurações.",
-  "Notícias e novidades reúne manchetes da BBC e notas do navegador. A linha do tempo organiza visitas locais por dia.",
-  "Abra abas com identidades Pessoal, Trabalho e Secundária. A opção Isolada cria um grupo de processos próprio.",
-  "A barra de tarefas ganhou atalhos e controles de miniatura. A galeria inclui Reading Time e Contrast.",
-  "Nova edição nativa do navegador para Windows ARM64."
- ],
- "notesEn":[
-  "Aether Browser now has consistent branding in Windows, shortcuts, setup and the browser interface.",
-  "Setup follows the Windows language. Choose English or Portuguese in setup or settings.",
-  "News & updates combines BBC headlines and release notes. Timeline groups local visits by day.",
-  "Use Personal, Work and Secondary identities. Isolated tabs use a dedicated browser process group.",
-  "New taskbar actions, thumbnail controls, and a gallery with Reading Time and Contrast.",
-  "A native Windows ARM64 build is now available."
- ]
+  "build": 10108,
+  "version": "Beta 1.0",
+  "notes": [
+    "Instalador em três etapas com escolha da pasta inicial.",
+    "Preenchimento local do endereço e opção de alternar para abas abertas.",
+    "Ícones nas páginas internas e nos downloads.",
+    "Extensões com versão, origem, descrição e permissões disponíveis.",
+    "O canal público oferece somente os instaladores x64 e ARM64."
+  ],
+  "notesEn": [
+    "Three-step setup with folder selection.",
+    "Local address completion and switch to open tab.",
+    "Icons for internal pages and downloads.",
+    "Extensions show available version, source, description and permissions.",
+    "Public releases now offer only x64 and ARM64 installers."
+  ]
 }

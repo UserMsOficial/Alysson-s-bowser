@@ -116,5 +116,5 @@ function gallery(){
 }
 function shellEvent(m){
  if(m.event==='news')parseFeed(m);
- if(m.event==='windows'){if(m.action===1)add();if(m.action===2)post('private');if(m.action===3)page('news');if(m.action===4&&!priv)page('timeline')}
+ if(m.event==='windows'){if(m.action===5&&!priv)post('import');if(m.action===1)add();if(m.action===2)post('private');if(m.action===3)page('news');if(m.action===4&&!priv)page('timeline')}
 }
