@@ -41,7 +41,7 @@ jobs:
           name: teste-local
       - name: Verificar assinatura, arquivo adulterado, backup, substituição e inicialização
         run: .\validar.exe
-      - name: Conferir pacote do AdBlock sem instalar a extensão
+      - name: Conferir pacote do AdBlock em perfil descartável do WebView2
         run: |
           curl.exe --proto '=https' --proto-redir '=https' -fsSL --max-time 100 -o pacote.crx 'https://clients2.google.com/service/update2/crx?response=redirect&prodversion=145.0.0.0&acceptformat=crx3&x=id%3Dgighmmpiobklfepjocnamgkkbiglidom%26uc'
           if ($LASTEXITCODE -ne 0) { throw "Falha na transferência" }
