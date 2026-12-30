@@ -36,3 +36,12 @@ O espaço 4 cria um ambiente WebView2 com diretório próprio e sessão InPrivat
 2. Adicione validação de tipo, intervalo, origem e tamanho ao receptor em main.cpp. Mantenha operações de disco ou rede fora do caminho de pintura.
 3. Encaminhe o resultado ao controle correto. Se a aba fechar antes da resposta, descarte o resultado sem deixar recursos abertos.
 4. Teste sucesso, entrada inválida, modo privado e fechamento durante a operação. Atualize este contrato e as notas.
+
+## Limites de confiança da build 10111
+
+- A interface usa a origem interna e o documento principal verificados no recebimento e na execução. WM_APP só sinaliza tarefas na fila local do processo.
+- security.hpp exige a mesma origem HTTPS e uma aba ativa para pedir permissões sensíveis. A resposta vale para um pedido. Permissões antigas devem ser removidas nas configurações. O modo isolado proíbe navegações HTTP e usa um perfil InPrivate com extensões desativadas.
+- O salvamento usa DPAPI no escopo da conta atual. downloads.json, background.json e extensions.json passam pela mesma proteção na migração. Erros de leitura preservam o arquivo. Não mova esses arquivos entre contas. Cookies, senhas e cache continuam sob controle do WebView2.
+- O filtro recordable omite formatos conhecidos de links com tokens no histórico, nas sugestões e na restauração. Não reconhece todo segredo possível. O navegador ainda precisa enviar o link original ao site de destino. Favoritos antigos e arquivos baixados são preservados.
+- Novas instalações e atualizações que solicitam debugger, proxy, management ou nativeMessaging são recusadas. Extensões já instaladas podem continuar lendo páginas autorizadas no perfil comum. A assinatura da loja não garante privacidade.
+- Execute node native/test_111.cjs após o empacotamento. O Windows valida as configurações reais do WebView2, a migração DPAPI e a recuperação de registros em pastas descartáveis. Autenticação do Google e transações bancárias reais não fazem parte da suíte.

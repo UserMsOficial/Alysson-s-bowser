@@ -22,7 +22,7 @@ function context(id){
  select(id);let t=cur(),r=$('#rail');r.hidden=false;panel='tabs';r.replaceChildren();
  function button(s,f){let b=document.createElement('button');b.textContent=s;b.onclick=()=>{select(id);f();tabstrip();layout();persist()};r.append(b)}
  button(t.pin?'Desafixar':'Fixar',()=>{t.pin=!t.pin;tabs.sort((a,b)=>+!!b.pin-+!!a.pin)});
- button('Duplicar',()=>add(t.url,t.type==='web'?'home':t.type,true,t.space));
+ if(!t.url||recordable(t.url))button('Duplicar',()=>add(t.url,t.type==='web'?'home':t.type,true,t.space));
  button('Fechar outras',()=>{for(let a of [...tabs])if(a!==t&&!a.pin)closeTab(a.id)});
  button(t.mute?'Ativar som':'Silenciar',()=>act('mute',{on:!t.mute}));
  let input=document.createElement('input');input.maxLength=24;input.placeholder='Nome do grupo';input.value=t.group||'';input.style.width='130px';r.append(input);
@@ -48,11 +48,11 @@ function clock(){
 }
 setInterval(clock,30000);
 async function weather(){
- let city=prefs.city?.trim();if(priv||!city||!$('#weather'))return;
+ let city=prefs.city?.trim();if(priv||cur()?.space===4||!city||!$('#weather'))return;
  try{
   if(!weatherCache||weatherCache.city!==city||Date.now()-weatherCache.at>1800000){
-   let place=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name='+encodeURIComponent(city)).then(r=>r.json()).then(r=>r.results[0]);
-   let now=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+Number(place.latitude)+'&longitude='+Number(place.longitude)+'&current=temperature_2m').then(r=>r.json());
+   let place=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&name='+encodeURIComponent(city),{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>r.json()).then(r=>r.results[0]);
+   let now=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+Number(place.latitude)+'&longitude='+Number(place.longitude)+'&current=temperature_2m',{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'}).then(r=>r.json());
    weatherCache={city,at:Date.now(),text:place.name+' · '+Math.round(now.current.temperature_2m)+' °C · Open-Meteo'}
   }
   if($('#weather'))$('#weather').textContent=weatherCache.text

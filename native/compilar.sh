@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 v=1.0.4443.33
 curl --fail --location --proto '=https' "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$v/microsoft.web.webview2.$v.nupkg" -o build/sdk.zip
+echo 'a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b  build/sdk.zip' | sha256sum -c -
 unzip -op build/sdk.zip build/native/include/WebView2.h >build/WebView2.h
 unzip -op build/sdk.zip runtimes/win-x64/native/WebView2Loader.dll >build/WebView2Loader.dll
 curl --fail --location --proto '=https' 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -o build/setup.exe

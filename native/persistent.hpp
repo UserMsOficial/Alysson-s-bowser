@@ -8,10 +8,10 @@ bool connect(){
 bool eligible(const string& url){
  return url.starts_with("https://")&&!domain(url).empty()&&url.size()<2000&&url.find_first_of("@?#\\\n\r\t ")==string::npos;
 }
-void savePending(){writeJson(base/L"background.json",pending);}
+void savePending(){saveRecords(base/L"background.json",pending);}
 void load(){
  if(priv||recovery)return;
- ifstream in(base/L"background.json");auto j=J::parse(in,nullptr,false);
+ auto j=loadRecords(base/L"background.json");
  if(j.is_object()&&!j.empty()){pending=move(j);SetTimer(win,12,3000,nullptr);}
 }
 Ptr<IBackgroundCopyJob> findJob(string key){
@@ -69,7 +69,10 @@ void start(string url){
  if(FAILED(manager->CreateJob(L"Aether Browser · HTTPS",BG_JOB_TYPE_DOWNLOAD,&id,&job)))return toast("Não foi possível criar a transferência.");
  wchar_t key[50]{};StringFromGUID2(id,key,50);
  if(FAILED(job->AddFile(wide(url).c_str(),dest.c_str()))||FAILED(job->Resume())){job->Cancel();return toast("O serviço de transferência recusou o pedido.");}
- pending[utf(key)]={{"url",url},{"path",utf(dest.wstring())}};savePending();SetTimer(win,12,3000,nullptr);poll();
+ pending[utf(key)]={{"url",url},{"path",utf(dest.wstring())}};
+ if(!saveRecords(base/L"background.json",pending)){
+  job->Cancel();pending.erase(utf(key));return toast("Não foi possível salvar a transferência.");
+ }SetTimer(win,12,3000,nullptr);poll();
 }
 void control(J m){
  if(priv||recovery)return;

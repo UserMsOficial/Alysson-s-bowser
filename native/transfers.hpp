@@ -1,7 +1,7 @@
 J previous=J::array(),records=J::array();
 void loadTransfers(){
  if(priv||recovery)return;
- ifstream f(base/L"downloads.json");auto data=J::parse(f,nullptr,false);
+ auto data=loadRecords(base/L"downloads.json",true);
  if(!data.is_array())return;
  for(auto&r:data){
   if(!r.is_object()||!r["path"].is_string()||!r["state"].is_string()||!r["url"].is_string())continue;
@@ -16,13 +16,13 @@ void persistTransfers(){
  if(priv||recovery)return;
  J out=previous;
  for(auto r:records){
-  if(r["extension"]==true||r["temporary"]==true)continue;
+  if(r["extension"]==true||r["temporary"]==true||r.value("ephemeral",false))continue;
   string url=r["url"];auto end=url.find_first_of("?#");
   if(end!=string::npos||url.find('@')!=string::npos){url="";r["url"]=url;}
   out.push_back(r);
  }
  if(out.size()>500)out.erase(out.begin(),out.end()-500);
- writeJson(base/L"downloads.json",out);
+ saveRecords(base/L"downloads.json",out);
 }
 void notifyFile(){
  if(priv||!prefs.value("notify",true)||GetForegroundWindow()==win)return;

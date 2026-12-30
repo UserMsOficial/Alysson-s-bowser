@@ -42,7 +42,7 @@ async function bookmarks(file){
   const known=new Set(stars.map(s=>s.url));let n=0;
   for(let a of template.content.querySelectorAll('a[href]')){
    if(stars.length>=5000)break;
-   let url=a.getAttribute('href');if(!validLink(url)||url.length>2048||known.has(url))continue;
+   let url=a.getAttribute('href');if(!recordable(url)||url.length>2048||known.has(url))continue;
    known.add(url);stars.push({url,title:a.textContent.trim().slice(0,200),date:Date.now()});n++;
   }
   persist();toast(n+' favoritos importados • '+stars.length+' no total')
@@ -124,4 +124,43 @@ function updateGate(m){
  for(let text of englishUI&&m.offer?.notesEn||m.offer?.notes||[]){let el=document.createElement('li');el.textContent=text;$('#gateNotes').append(el)}
  $('#gateApply').disabled=busy;$('#gateCancel').hidden=m.state!=='transfers';
  $('#gateApply').textContent=m.state==='error'?'Tentar novamente':'Atualizar e reiniciar'
+}
+
+// Filter before recording. Never alter the live URL used by a login flow.
+function recordable(raw){
+ if(!validLink(raw))return false;
+ if(/^https:\/\/github\.com\/[^/]+\/[^/]+\/issues\/new\?/i.test(raw))return false;
+ let value=raw;
+ for(let i=0;i<3;i++){
+  if(/(?:[?&#;]|^)(?:access[_-]?token|id[_-]?token|refresh[_-]?token|token|code|state|ticket|password|passwd|pwd|secret|client_secret|api[_-]?key|auth|authorization|authcode|session(?:id)?|sid|jwt|signature|sig|key|samlresponse|samlrequest|assertion|otp|oobcode|x-amz-signature|x-goog-signature)=/i.test(value))return false;
+  if(/\/(?:reset[-_]?password|magic[-_]?link|password[-_]?reset|verify[-_]?email|oauth2?\/callback|recover\/confirm|access[-_]?token)(?:[/?#]|$)/i.test(value))return false;
+  if(!value.includes('%'))break;
+  try{value=decodeURIComponent(value)}catch{return false}
+ }
+ return true
+}
+let scrubOld=false
+function restoreRows(d){
+ stars=Array.isArray(d.stars)?d.stars.filter(v=>v&&validLink(v.url)):[];
+ const history=Array.isArray(d.history)?d.history:[];
+ historyRows=history.filter(v=>v&&recordable(v.url));
+ const session=Array.isArray(d.session)?d.session:[],workspace=d.workspace;
+ d.session=[];d.workspace=[];
+ session.forEach((url,i)=>{
+  const w=workspace?.[i]||{};
+  if(!recordable(url)||w.space===4||prefs.noHistory||prefs.clearExit)return;
+  d.session.push(url);d.workspace.push(w)
+ });
+ scrubOld=history.length!==historyRows.length||session.length!==d.session.length;
+ if(scrubOld)icons.clear()
+}
+function protectedTab(){
+ const t=add('','home',true,4);t.explicit=true;addr.focus()
+}
+function privacyControls(check){
+ return `<h3>${L("Segurança","Security")}</h3>
+ <div class="line"><div class="grow">${L('Aba isolada','Isolated tab')}<div class="sub">${L('Somente HTTPS. Sem extensões, histórico ou senhas salvas.','HTTPS only. No extensions, history or saved passwords.')}</div></div><button class="soft" onclick="protectedTab()">${L('Abrir aba','Open tab')}</button></div>
+ ${check('httpsOnly',L('Somente HTTPS','HTTPS only'),L('Bloqueia páginas HTTP, inclusive na rede local.','Blocks HTTP pages, including local sites.'))}
+ ${check('clipboard',L('Bloquear leitura da área de transferência','Block clipboard access'),L('Você ainda pode colar texto com Ctrl + V.','You can still paste with Ctrl + V.'))}
+ <div class="line"><div>${L('Permissões temporárias','Temporary permissions')}<div class="sub">${L('Câmera, microfone e localização pedem confirmação a cada solicitação.','Confirm each camera, microphone or location request.')}</div></div></div>`
 }

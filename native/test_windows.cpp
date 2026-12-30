@@ -30,7 +30,14 @@ bool runtimeTest(const fs::path& folder){
    profile=AS(p,ICoreWebView2Profile7);if(!profile){PostQuitMessage(1);return;}
    if(files){
     prefs["askDownload"]=false;prefs["folder"]=utf(folder.wstring());privacy();
-    tab->c=cc;tab->v=view;tab->host=win;initWeb(tab);
+    tab->c=cc;tab->v=view;tab->host=win;require(initWeb(tab));
+    Ptr<ICoreWebView2Settings> settings;view->get_Settings(&settings);
+    BOOL on=TRUE;
+    require(settings&&SUCCEEDED(settings->get_AreHostObjectsAllowed(&on))&&!on);
+    require(SUCCEEDED(settings->get_IsWebMessageEnabled(&on))&&!on);
+    require(SUCCEEDED(profile->get_IsGeneralAutofillEnabled(&on))&&!on);
+    require(SUCCEEDED(profile->get_IsPasswordAutosaveEnabled(&on))&&!on);
+    cout<<"WebView2 messaging, host objects, autofill and password defaults OK"<<endl;
     ctrl->put_Bounds({0,0,640,480});ctrl->put_IsVisible(TRUE);ShowWindow(win,SW_SHOWNOACTIVATE);
     active=1;
     RECT before{},after{};GetWindowRect(win,&before);
@@ -85,7 +92,7 @@ bool runtimeTest(const fs::path& folder){
  opts->Release();require(SUCCEEDED(result));SetTimer(win,912,60000,nullptr);
  if(files)SetTimer(win,913,250,nullptr);
  MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
-  if(msg.hwnd==win&&msg.message==WM_APP){unique_ptr<function<void()>> fn((function<void()>*)msg.lParam);(*fn)();continue;}
+  if(msg.hwnd==win&&msg.message==WM_APP){runDeferred();continue;}
   if(msg.message==WM_TIMER&&msg.wParam==912){cerr<<"Timeout stage="<<stage<<" jobs="<<jobs.size()<<endl;break;}
   if(msg.message==WM_TIMER&&msg.wParam==913&&stage==-1&&!pendingPurge){
    stage=-2;
@@ -147,6 +154,19 @@ int main(int argc,char** argv){
   require(readSmall(base/L"state.json",8192).find("second")==string::npos);
   require(!http("https://user:password@example.org")&&!http("javascript:alert(1)")&&http("https://example.org/"));
   cout<<"DPAPI, previous generation and URL validation OK"<<endl;
+  require(security::sameSecureOrigin("https://app.example:443/a","https://app.example/"));
+  require(!security::sameSecureOrigin("https://app.example/","https://app.example:4040/"));
+  require(!security::sameSecureOrigin("https://app.example/","https://other.example/"));
+  require(!security::sameSecureOrigin("http://app.example/","http://app.example/"));
+  require(security::blockedTransport("http://app.example/",true)&&!security::blockedTransport("https://app.example/",true));
+  require(security::riskyExtension(J{{"optional_permissions",J::array({"debugger"})}}));
+  require(!security::riskyExtension(J{{"permissions",J::array({"storage"})}}));
+  auto path=dir/"downloads.json";J downloadsList=J::array({{{"path","private-test.pdf"},{"url","https://files.example/"}}});
+  require(writeJson(path,downloadsList)&&loadRecords(path,true)==downloadsList);
+  require(readSmall(path,8192).find("private-test")==string::npos&&readState(path,false)==downloadsList);
+  ofstream(path,ios::binary)<<"invalid";
+  require(!loadRecords(path,true).is_array()&&!saveRecords(path,J::array())&&readSmall(path,8192)=="invalid");
+  cout<<"Local record encryption, recovery, origin checks and extension policy OK"<<endl;
   auto cfg=readChannel("canal.json");pin(cfg);
   auto meta=readSmall(dir/"update.json",65536),sig=readSmall(dir/"update.sig",512);
   verify(cfg,meta,sig);

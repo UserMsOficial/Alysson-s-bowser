@@ -49,3 +49,9 @@ Se a conexão falhar, uma atualização já verificada continua pendente. Sem av
 Identidades, notícias e idioma
 O botão de pessoa abre o site em outra aba separada. Pessoal, Trabalho e Secundária têm cookies distintos. Marque Lembrar para guardar uma regra para o endereço exato. A opção Isolada usa um grupo de processos adicional, sem restauração da aba, e exige mais memória. Os downloads permanecem no computador. Feche as abas para encerrar o uso da identidade. As identidades não são contas de segurança do Windows.
 O idioma padrão segue o Windows em português ou inglês e usa inglês nos demais idiomas. Altere em Configurações > Idioma. Reinicie para aplicar a alteração ao WebView2. Notícias usa o feed da BBC somente ao abrir essa página em uma janela comum. Não há envio do histórico à BBC.
+
+Segurança e privacidade
+Abra Menu > Nova aba isolada para iniciar uma sessão sem extensões ou senhas salvas. Essa aba aceita páginas HTTPS. Arquivos baixados ficam no disco. Feche também as janelas de login abertas pela aba.
+Em Configurações > Segurança, ative Somente HTTPS para bloquear páginas HTTP em todas as abas. Sites antigos e aparelhos na rede local podem parar de abrir. Certificados inválidos são recusados.
+Confira o endereço antes de permitir o uso da câmera, do microfone ou da localização. Para remover autorizações antigas, use Redefinir permissões e ajustes no perfil padrão.
+O Windows protege os registros locais de downloads, a fila em segundo plano e o catálogo de extensões. Outros programas com acesso à sua conta podem ter acesso aos dados. O WebView2 gerencia senhas e cookies.

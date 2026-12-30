@@ -123,7 +123,7 @@ const uiStrings={
  "Prevenção de rastreamento rigorosa": "Strict tracking prevention",
  "Restringe rastreadores adicionais. Algumas páginas podem perder funcionalidades.": "Block additional trackers. Some website features may stop working.",
  "Não registrar visitas": "Do not record visits",
- "Pausa o histórico local do navegador. As abas restauradas são salvas separadamente.": "Pause local browsing history. Restored tabs are saved separately.",
+ "Também desativa a restauração de abas.": "Also turns off tab restoration.",
  "Limpar histórico ao sair": "Clear history on exit",
  "Exclui o histórico local e a lista de abas salvas ao fechar a janela normal.": "Delete local history and saved tabs when closing the regular window.",
  "Bloquear notificações": "Block notifications",

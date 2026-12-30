@@ -59,8 +59,8 @@ void cosmetics(Ref t){
  t->v->ExecuteScript(wide(js).c_str(),nullptr);
 }
 void cookies(Ref t){
- if(!t||!t->v||t->dead||t->id<0)return;
- bool block=enabled(t->site)&&(prefs.value("thirdCookies",false)||prefs.value("rigorous",false));
+ if(!t||!t->v||t->dead||t->id< -1)return;
+ bool block=priv||t->space==4||(enabled(t->site)&&(prefs.value("thirdCookies",true)||prefs.value("rigorous",false)));
  if(block==t->cookieRestriction)return;
  t->cookieRestriction=block;
  J args={{"enableThirdPartyCookieRestriction",block},{"disableThirdPartyCookieMetadata",block},{"disableThirdPartyCookieHeuristics",block}};

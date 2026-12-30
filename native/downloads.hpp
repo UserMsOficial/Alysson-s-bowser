@@ -70,14 +70,14 @@ void downloads(){
   if(j.last!=state){
    dirty=true;if(done&&!j.temporary)notifyFile();
    j.last=state;
-   trace("Download "+to_string(k)+" estado="+state+" motivo="+to_string((int)reason)+" bytes="+to_string(n));
+   if(!priv&&!j.ephemeral)trace("Download "+to_string(k)+" estado="+state+" motivo="+to_string((int)reason)+" bytes="+to_string(n));
    if(storeFailure){
     toast("A loja interrompeu o download. Use Instalar extensão.");
     auto page=j.listing;
     defer([page]{
      if(priv||closing||store::active()||!tabs.count(active))return;
      auto t=tabs.at(active);
-     if(!t->v||crx3::listing(READ(t->v,Source))!=crx3::listing(page))return;
+     if(t->space!=0||!t->v||crx3::listing(READ(t->v,Source))!=crx3::listing(page))return;
      if(MessageBoxW(win,L"A loja não concluiu a transferência. Usar o instalador de extensões do Aether? Você poderá revisar as permissões antes de instalar.",brand,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)store::start(page);
     });
    }
@@ -99,7 +99,7 @@ void downloads(){
    j.prev=n;j.time=now;
   }
   string path=READ(op,ResultFilePath);if(!path.empty())j.path=path;
-  rows.push_back({{"id",k++},{"path",j.path},{"url",j.url},{"date",j.date},{"n",n},{"total",total},{"rate",j.speed},{"can",bool(can)},{"state",state},{"detail",detail},{"reason",int(reason)},{"extension",storeFailure},{"temporary",j.temporary}});
+  rows.push_back({{"id",k++},{"path",j.path},{"url",j.url},{"date",j.date},{"n",n},{"total",total},{"rate",j.speed},{"can",bool(can)},{"state",state},{"detail",detail},{"reason",int(reason)},{"extension",storeFailure},{"temporary",j.temporary},{"ephemeral",j.ephemeral}});
  }
  for(auto&t:release)if(!t->dead&&!pendingDownload(t))t->close();
  records=rows;if(dirty)persistTransfers();
@@ -136,8 +136,8 @@ HRESULT chooseFile(const fs::path& suggested,fs::path& output){
 }
 void trackTransfer(Ref owner,Ptr<Job> op,bool store,const string& source,const fs::path& target,shared_ptr<ExtensionDownload> package){
   Transfer j;
-  if(!priv&&!crx3::listing(source).empty()&&owner->id>0)j.listing=source;
-  j.temporary=bool(package);j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
+  if(!priv&&owner->space==0&&!crx3::listing(source).empty()&&owner->id>0)j.listing=source;
+  j.ephemeral=owner->space==4;j.temporary=bool(package);j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
   auto url=READ(op,Uri);if(http(url)&&url.size()<8192)j.url=url;
   EventRegistrationToken token{};
   op->add_StateChanged(CB(StateChangedEventHandler,[](Job*,IUnknown*){defer(downloads);}),&token);
@@ -152,6 +152,9 @@ void startDownload(Ref owner,StartArgs* a){
   req->accept=true;trace("WebView2: usando fluxo nativo de download");return;
  }
  auto source=READ(owner->v,Source);
+ if(security::blockedTransport(READ(op,Uri),owner->space==4)){
+  a->put_Cancel(TRUE);toast(english?"HTTP download blocked.":"Download HTTP bloqueado.");return;
+ }
  bool store=source.starts_with("https://chromewebstore.google.com/")||source.starts_with("https://addons.opera.com/")||source.starts_with("https://microsoftedge.microsoft.com/addons/");
  bool ask=prefs.value("askDownload",true);
  trace(string("Download recebido. Seletor=")+(ask?"sim":"nao")+(store?" loja":" arquivo"));
@@ -172,7 +175,7 @@ void startDownload(Ref owner,StartArgs* a){
   auto suffix=target.extension().wstring();if(!suffix.empty())CharLowerBuffW(suffix.data(),suffix.size());
   // Redirect only archive downloads initiated on known extension catalog pages.
   // WebView2 still decides whether the transfer is allowed; no security bypass.
-  if(store&&!priv&&(suffix==L".crx"||suffix==L".nex"||suffix==L".zip")){
+  if(store&&!priv&&owner->space==0&&(suffix==L".crx"||suffix==L".nex"||suffix==L".zip")){
    GUID guid{};wchar_t str[64]{};
    if(FAILED(CoCreateGuid(&guid))||!StringFromGUID2(guid,str,64)){toast("Não foi possível preparar a transferência.");return;}
    try{

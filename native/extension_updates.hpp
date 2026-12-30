@@ -9,7 +9,7 @@ vector<int> parts(string s){
  v.resize(4);return v;
 }
 bool compatible(J before,J after){
- if(after.value("manifest_version",0)!=3||parts(after.at("version"))<=parts(before.at("version")))return false;
+ if(security::riskyExtension(after)||after.value("manifest_version",0)!=3||parts(after.at("version"))<=parts(before.at("version")))return false;
  for(auto k:{"permissions","optional_permissions","optional_host_permissions","host_permissions","externally_connectable","content_scripts","key","oauth2","web_accessible_resources","chrome_url_overrides","devtools_page","sandbox","content_security_policy"})
   if(before[k]!=after[k])return false;
  return true;
@@ -31,7 +31,7 @@ void applyPending(){
   if(!compatible(current,newer)){trace("Extensão sem atualização compatível.");continue;}
   fs::remove_all(backup);fs::rename(files,backup);
   try{fs::rename(unpack,files);}catch(...){fs::rename(backup,files);throw;}
-  identities[id]["version"]=newer.at("version");writeJson(base/L"extensions.json",identities);
+  identities[id]["version"]=newer.at("version");saveRecords(base/L"extensions.json",identities);
   fs::remove_all(backup);trace("Extensão atualizada após validação.");
  }catch(...){trace("Falha na atualização de extensão. Confira a versão instalada.");}
 }

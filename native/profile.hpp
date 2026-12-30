@@ -15,15 +15,39 @@ bool sealedWrite(fs::path path,const string& data){
  if(ok)ok=MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
  if(!ok)DeleteFileW(tmp.c_str());return ok;
 }
-J readState(fs::path path){
+J readState(fs::path path,bool allowLegacy=true,bool* legacy=nullptr){
  error_code ec;auto n=fs::file_size(path,ec);if(ec||!n||n>PROFILE_LIMIT+4096)return {};
  string data(n,'\0');ifstream f(path,ios::binary);if(!f.read(data.data(),n))return {};
- if(data[0]!='{'&&data[0]!=' '&&data[0]!='\n'){
+ auto offset=data.find_first_not_of(" \t\n\r");
+ bool clear=offset!=string::npos&&(data[offset]=='{'||data[offset]=='[');
+ if(legacy)*legacy=clear;
+ if(clear&&!allowLegacy)return {};
+ if(!clear){
   DATA_BLOB cipher{DWORD(n),(BYTE*)data.data()},plain{};
   if(!CryptUnprotectData(&cipher,nullptr,nullptr,nullptr,nullptr,CRYPTPROTECT_UI_FORBIDDEN,&plain))return {};
-  data.assign((char*)plain.pbData,plain.cbData);LocalFree(plain.pbData);
+  data.assign((char*)plain.pbData,plain.cbData);SecureZeroMemory(plain.pbData,plain.cbData);LocalFree(plain.pbData);
  }
- return J::parse(data,nullptr,false);
+ auto result=J::parse(data,nullptr,false);
+ SecureZeroMemory(data.data(),data.size());return result;
+}
+// Each metadata file migrates independently. A failed decrypt must never
+// replace an existing record with an empty data set.
+set<fs::path> readOnlyRecords;
+bool saveRecords(const fs::path& file,const J& value){
+ if(priv||recovery||readOnlyRecords.contains(file))return false;
+ if(!sealedWrite(file,dump(value))){trace("Falha ao proteger dados locais.");return false;}
+ return true;
+}
+J loadRecords(const fs::path& file,bool array=false){
+ if(priv||recovery)return {};
+ error_code ec;if(!fs::exists(file,ec)&&!ec)return {};
+ bool legacy=false;
+ auto value=readState(file,true,&legacy);
+ if(array?!value.is_array():!value.is_object()){
+  readOnlyRecords.insert(file);trace("Arquivo protegido indisponível. Original preservado.");return {};
+ }
+ if(legacy&&!saveRecords(file,value))error(L"Não foi possível proteger os dados antigos. Verifique o espaço em disco.");
+ return value;
 }
 bool readOnlyProfile=false,forgetHistory=false;
 string snapshot;bool sealed=false;
@@ -38,7 +62,7 @@ void restoreProfile(){
   trace("Perfil inválido. Tentando cópia.");
  }
  readOnlyProfile=found&&snapshot.empty();
- if(priv)return;
+ if(priv){saved={{"prefs",saved.value("prefs",J::object())}};snapshot.clear();return;}
  if(readOnlyProfile)error(L"Não foi possível abrir o perfil. Os arquivos serão preservados e esta sessão não será salva.");
  auto marker=base/L"session.open";unclean=fs::exists(marker);ofstream(marker)<<"1";
 }
@@ -47,7 +71,7 @@ void commitProfile(){
  auto data=dump(saved);if(sealed&&data==snapshot&&!forgetHistory&&fs::exists(base/L"state.bak")&&!recovered)return;
  if(data.size()>PROFILE_LIMIT){toast("Perfil acima de 16 MB. Limpe parte do histórico.");return;}
  string prior=snapshot.empty()?data:snapshot;
- if(forgetHistory||prefs.value("clearExit",false)){
+ if(forgetHistory||prefs.value("clearExit",false)||prefs.value("noHistory",false)){
   auto j=J::parse(prior);for(auto k:{"session","history","workspace","icons"})j.erase(k);
   j["history"]=J::array();prior=dump(j);
  }

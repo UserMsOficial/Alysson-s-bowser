@@ -1,6 +1,6 @@
 {
- "build":10110,
+ "build":10111,
  "version":"Beta 1.0",
- "notes":["Aether Shield com proteção Padrão e Rigorosa, listas atualizáveis e regras para anúncios do YouTube.","Bloqueios por domínio, exceções por site e importação de filtros.","Novas opções para cookies, links, HTTPS e WebRTC.","Instalador redesenhado com progresso por etapa."],
- "notesEn":["Standard and Strict protection, updated filter subscriptions and YouTube ad rules.","Blocked domains, site exceptions and filter import.","Cookie, link, HTTPS and WebRTC options.","Redesigned installer with step-by-step progress."]
+ "notes":["Aba isolada com HTTPS e sem extensões.","Permissões de câmera, microfone e localização por uso.","Histórico de downloads protegido pelo Windows.","Links com códigos de acesso ficam fora do histórico.","Bloqueio de certificados inválidos e de novas extensões com acesso privilegiado."],
+ "notesEn":["Isolated tabs use HTTPS and disable extensions.","One-time camera, microphone and location permissions.","Windows protects download history.","Sign-in codes are excluded from history.","Invalid certificates and new extensions with privileged access are blocked."]
 }

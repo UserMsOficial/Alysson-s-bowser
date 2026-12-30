@@ -38,7 +38,10 @@ function identityMenu(){
    if(remember.checked&&host&&i!==4){
     let all={...prefs.identities};if(i)all[host]=i;else delete all[host];configure('identities',all)
    }
-   if(t.url)add(t.url,'web',true,i);
+   if(t.url){
+    if(!recordable(t.url))return toast(L('Abra uma nova aba para mudar de identidade.','Open a new tab to switch identities.'));
+    add(t.url,'web',true,i)
+   }
    else{t.space=i;t.explicit=true;select(t.id)}
   };rail.append(b)
  });

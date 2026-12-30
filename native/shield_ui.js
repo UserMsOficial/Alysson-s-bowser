@@ -57,10 +57,10 @@ function shieldReport(t){
  const text='Aether Shield · '+h+'\n'+(prefs.rigorous?'Rigoroso':'Padrão')+'\n'+Object.keys(t.domains||{}).join('\n')
  const d=document.createElement('dialog');d.className='report'
  const title=document.createElement('h3');title.textContent=L('Este site não funcionou','This site did not work')
- const hint=document.createElement('p');hint.textContent=L('Revise os domínios. O relatório só será publicado se você enviar no GitHub.','Review the domains. Only submit on GitHub if you want to publish the report.')
+ const hint=document.createElement('p');hint.textContent=L('Revise os domínios. Ao continuar, o texto será enviado ao GitHub. Você decide se publica.','Review the domains. Continuing sends this text to GitHub. You choose whether to publish it.')
  const area=document.createElement('textarea');area.value=text.slice(0,1100)
  const open=document.createElement('button');open.className='primary';open.textContent=L('Revisar no GitHub','Review on GitHub')
- open.onclick=()=>{d.close();add('https://github.com/UserMsOficial/Alysson-s-bowser/issues/new?title='+encodeURIComponent('Aether Shield')+'&body='+encodeURIComponent(area.value.slice(0,1100)))}
+ open.onclick=()=>{d.close();add('https://github.com/UserMsOficial/Alysson-s-bowser/issues/new?title='+encodeURIComponent('Aether Shield')+'&body='+encodeURIComponent(area.value.slice(0,1100)),'web',true,t.space===4?4:0)}
  const cancel=document.createElement('button');cancel.textContent=L('Cancelar','Cancel');cancel.onclick=()=>d.close()
  d.append(title,hint,area,cancel,open);document.body.append(d);d.onclose=()=>d.remove();d.showModal()
 }
