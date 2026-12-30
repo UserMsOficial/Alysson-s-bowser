@@ -1,14 +1,52 @@
-name: Verificar instaladores públicos
-on: workflow_dispatch
+name: Conferir canal público e manter instaladores
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publicar.yml']
 permissions:
-  contents: read
+  contents: write
+concurrency: publicar-aether
 jobs:
   verificar:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    if: github.ref == 'refs/heads/main'
     steps:
-      - name: Conferir lista de instaladores
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: canal
+          path: live
+          persist-credentials: false
+      - name: Conferir os instaladores e a assinatura pública
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
           gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[].name' | sort >actual
           printf '%s\n' Aether_Setup.exe Aether_Setup_ARM64.exe | sort | diff - actual
+          gh release download "$tag" --dir live
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$tag/native/release.json" -o native/release.json
+          for suffix in "" _ARM64; do
+            7z e -y "live/Aether_Setup$suffix.exe" Aether.exe "-oinspect$suffix"
+            cp "inspect$suffix/Aether.exe" "live/Aether$suffix.exe"
+          done
+          node native/verify_release.cjs live
+      - name: Manter somente instaladores nas versões anteriores
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft==false) | .tag_name as $tag | .assets[] | [$tag,.name] | @tsv' >assets.tsv
+          while read -r tag name; do
+            case "$tag" in
+              v1.1.0|v1.1.0-build.1010[1-4]|beta-1.0-build.1010[5-7]) ;;
+              *) continue ;;
+            esac
+            case "$name" in
+              Alysson.exe|Aether.exe|Aether_ARM64.exe|canal.json|update.json|update.sig) gh release delete-asset "$tag" "$name" -y ;;
+            esac
+          done <assets.tsv

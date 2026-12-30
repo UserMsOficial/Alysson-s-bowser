@@ -233,26 +233,7 @@ jobs:
           gh release edit "$tag" --draft=false --latest
           git -C channel push origin canal
           gh release download "$tag" --dir live
-          for f in update.json update.sig canal.json; do
-            gh api "repos/$GITHUB_REPOSITORY/contents/$f?ref=canal" -H 'Accept: application/vnd.github.raw+json' >live/$f
-          done
+          git clone --depth=1 --branch canal "$url" published
+          cp published/{update.json,update.sig,canal.json} live/
           cp build/{Aether.exe,Aether_ARM64.exe} live/
           node native/verify_release.cjs live
-      - name: Manter somente instaladores nas versões anteriores
-        if: needs.preparar.result == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft==false) | .tag_name as $tag | .assets[] | [$tag,.name] | @tsv' >assets.tsv
-          while read -r tag name; do
-            case "$tag" in
-              v1.1.0|v1.1.0-build.1010[1-4]|beta-1.0-build.1010[5-7]) ;;
-              *) continue ;;
-            esac
-            case "$name" in
-              Alysson.exe|Aether.exe|Aether_ARM64.exe|canal.json|update.json|update.sig) gh release delete-asset "$tag" "$name" -y ;;
-            esac
-          done <assets.tsv
-# Corrigir leitura de caminhos dos ícones no LLVM para ARM64
-# Finalizar extração silenciosa pelo caminho de sucesso do instalador
