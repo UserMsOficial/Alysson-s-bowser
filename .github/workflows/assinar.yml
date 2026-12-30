@@ -34,8 +34,13 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix nsis nlohmann-json3-dev
-          bash native/compilar.sh
+          sed '/^[$]CXX -std/,$d' native/compilar.sh > native/dependencias.sh
+          bash native/dependencias.sh
+          export CXX=x86_64-w64-mingw32-g++-posix
+          tail -4 native/compilar.sh | bash -e &
+          compiler=$!
           x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt
+          wait "$compiler"
       - uses: actions/upload-artifact@v4
         with:
           name: diagnostico
