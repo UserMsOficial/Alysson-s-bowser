@@ -1,0 +1,101 @@
+name: Atualização oficial 10103
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/atualizacao-10103.yml']
+permissions:
+  contents: read
+concurrency: publicar-alysson
+env:
+  SOURCE_REV: a148e2f598a2c73b581218dc145409a7a455e883
+  PREVIOUS: v1.1.0-build.10102
+  NEXT: v1.1.0-build.10103
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_REV }}
+          persist-credentials: false
+      - name: Conferir origem e canal oficial
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_REV"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$PREVIOUS"
+          node -e "const a=require('assert/strict'),r=require('./native/release.json');a.equal(r.build,10103);a.equal(r.version,'1.1.0')"
+          mkdir -p build
+          cp dist/canal.json build/canal.json
+          node -e "const b=Buffer.from(require('./build/canal.json').key,'base64');require('assert/strict').equal(require('crypto').createHash('sha256').update(b).digest('hex'),'1d1620507c31c8560ef474913c1de92e0111f9eb141d9ad435a29e69fd67024b')"
+      - name: Compilar aplicativo e instalador Windows x64
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix nsis nlohmann-json3-dev
+          bash native/compilar.sh
+          sha256sum build/Alysson.exe build/Alysson_Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidato-10103-sem-assinatura
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            build/Alysson.exe
+            build/Alysson_Setup.exe
+            build/canal.json
+  publicar:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Verificar disponibilidade da chave original
+        id: key
+        env:
+          PRESENT: ${{ secrets.ALYSSON_KEY != '' }}
+        run: |
+          echo "ready=$PRESENT" >> "$GITHUB_OUTPUT"
+          if [ "$PRESENT" != true ]; then
+            echo "::warning::ALYSSON_KEY ausente. A atualização não foi publicada."
+            echo "### Publicação pendente" >> "$GITHUB_STEP_SUMMARY"
+            echo "A compilação 10103 está pronta. Falta o segredo ALYSSON_KEY com a chave privada original. O canal estável não foi alterado." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ready == 'true'
+        with:
+          ref: ${{ env.SOURCE_REV }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: steps.key.outputs.ready == 'true'
+        with:
+          name: candidato-10103-sem-assinatura
+          path: build
+      - name: Assinar com a chave original e verificar os dois arquivos
+        if: steps.key.outputs.ready == 'true'
+        env:
+          ALYSSON_KEY: ${{ secrets.ALYSSON_KEY }}
+        run: |
+          set -euo pipefail
+          node native/editor.cjs assinar "$GITHUB_REPOSITORY"
+          node native/verify_release.cjs build
+      - name: Publicar o conjunto completo para o botão Atualizar
+        if: steps.key.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$PREVIOUS"
+          node -e "console.log(require('./native/release.json').notes.map(n=>'- '+n).join('\\n'))" > notes.md
+          gh release create "$NEXT" --draft --target "$SOURCE_REV" --title "Alysson's Browser 1.1.0 (10103)" --notes-file notes.md build/{Alysson.exe,Alysson_Setup.exe,canal.json,update.json,update.sig}
+          mkdir check
+          gh release download "$NEXT" --dir check
+          node native/verify_release.cjs check
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$PREVIOUS"
+          gh release edit "$NEXT" --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$NEXT"
