@@ -9,7 +9,7 @@ permissions:
 concurrency: publicar-aether
 jobs:
   preparar:
-    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10109]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10110]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -159,7 +159,65 @@ jobs:
           Get-ChildItem stage | Select-Object Name,Length
           if ($extract.ExitCode -ne 0 -or (Get-FileHash 'stage\Aether.exe').Hash -ne (Get-FileHash '.\Aether${{ matrix.suffix }}.exe').Hash) {throw 'Invalid staged payload'}
           Write-Output 'Verified update extraction OK'
-          $setup = Start-Process ".\Aether_Setup${{ matrix.suffix }}.exe" -ArgumentList '/S' -PassThru -Wait
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WizardTest {
+          [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls,string text);
+          [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h,int id);
+          [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
+          [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
+          [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern bool SetWindowText(IntPtr h,string text);
+          [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,int flags);
+          [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h,out RECT r);
+          public struct RECT {public int left,top,right,bottom;}
+          }
+          '@
+          Add-Type -AssemblyName System.Drawing
+          function Capture-Wizard([string]$label){
+           if ('${{ matrix.cpu }}' -ne 'x64') {return}
+           $r=New-Object WizardTest+RECT
+           [void][WizardTest]::GetClientRect($hwnd,[ref]$r)
+           $bitmap=New-Object Drawing.Bitmap($r.right,$r.bottom)
+           $g=[Drawing.Graphics]::FromImage($bitmap)
+           $dc=$g.GetHdc()
+           [void][WizardTest]::PrintWindow($hwnd,$dc,1)
+           $g.ReleaseHdc($dc)
+           $g.Dispose()
+           $stream=New-Object IO.MemoryStream
+           $bitmap.Save($stream,[Drawing.Imaging.ImageFormat]::Png)
+           $bitmap.Dispose()
+           $raw=[Convert]::ToBase64String($stream.ToArray())
+           $stream.Dispose()
+           for ($a=0;$a -lt $raw.Length;$a+=3000){Write-Output ("PREVIEW-"+$label+" "+$raw.Substring($a,[math]::Min(3000,$raw.Length-$a)))}
+          }
+          $setup=Start-Process ".\Aether_Setup${{ matrix.suffix }}.exe" -PassThru
+          for ($i=0;$i -lt 150;$i++){
+           Start-Sleep -Milliseconds 100
+           $hwnd=[WizardTest]::FindWindow('AetherSetup110',$null)
+           if ($hwnd -and [WizardTest]::GetDlgItem($hwnd,11)){break}
+          }
+          if ($i -eq 150) {throw "No wizard. Exit code $($setup.ExitCode)"}
+          $lang=[WizardTest]::GetDlgItem($hwnd,13)
+          [void][WizardTest]::SendMessage($lang,0x14E,1,0)
+          [void][WizardTest]::SendMessage($hwnd,0x111,65549,$lang)
+          [void][WizardTest]::SetWindowText([WizardTest]::GetDlgItem($hwnd,11),$root)
+          Start-Sleep -Milliseconds 200
+          Capture-Wizard 'start'
+          [void][WizardTest]::PostMessage($hwnd,0x111,1,0)
+          Start-Sleep -Milliseconds 340
+          Capture-Wizard 'progress'
+          for ($i=0;$i -lt 900;$i++){
+           Start-Sleep -Milliseconds 100
+           if ([WizardTest]::GetDlgItem($hwnd,15)){break}
+          }
+          if ($i -eq 900) {throw 'No completion screen'}
+          Capture-Wizard 'end'
+          [void][WizardTest]::SendMessage([WizardTest]::GetDlgItem($hwnd,15),0xF1,0,0)
+          [void][WizardTest]::PostMessage($hwnd,0x111,1,0)
+          if (!$setup.WaitForExit(20000) -or $setup.ExitCode -ne 0){throw "Interactive installer exit $($setup.ExitCode)"}
+          if ((Get-ItemProperty HKCU:\Software\AetherBrowser).Language -ne 'pt'){throw 'Language not applied'}
+          Write-Output 'Interactive setup: all pages and language OK'
           if ($setup.ExitCode -ne 0) { throw "Setup failed: $($setup.ExitCode)" }
           if (Test-Path "$root\Alysson.exe") {throw 'Legacy path'}
           if ((Get-FileHash "$root\Aether.exe").Hash -ne (Get-FileHash '.\Aether${{ matrix.suffix }}.exe').Hash) {throw 'Wrong build'}
