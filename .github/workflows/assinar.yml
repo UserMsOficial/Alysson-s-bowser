@@ -6,10 +6,10 @@ on:
     paths: ['.github/workflows/assinar.yml']
 permissions:
   contents: read
-concurrency: publicar-alysson
+concurrency: publicar-aether
 jobs:
   preparar:
-    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10106]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10107]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -41,6 +41,8 @@ jobs:
           compiler=$!
           x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
           wait "$compiler"
+      - name: Compilar a edição ARM64
+        run: bash native/arm.sh
       - uses: actions/upload-artifact@v4
         with:
           name: diagnostico
@@ -53,8 +55,10 @@ jobs:
           name: candidato
           retention-days: 1
           path: |
-            build/Alysson.exe
-            build/Alysson_Setup.exe
+            build/Aether.exe
+            build/Aether_Setup.exe
+            build/Aether_ARM64.exe
+            build/Aether_Setup_ARM64.exe
             build/canal.json
   assinar:
     needs: preparar
@@ -75,10 +79,10 @@ jobs:
           path: build
       - name: Assinar e conferir
         env:
-          ALYSSON_KEY: ${{ secrets.ALYSSON_KEY }}
+          AETHER_KEY: ${{ secrets.AETHER_KEY || secrets.ALYSSON_KEY }}
         run: |
           set -euo pipefail
-          test -n "$ALYSSON_KEY" || { echo 'Configure ALYSSON_KEY nos segredos do repositório.'; exit 1; }
+          test -n "$AETHER_KEY" || { echo 'Configure AETHER_KEY nos segredos do repositório.'; exit 1; }
           cp source/native/release.json native/release.json
           node native/editor.cjs assinar "$GITHUB_REPOSITORY"
           node native/verify_release.cjs build
@@ -107,12 +111,65 @@ jobs:
       - name: Validar assinatura e troca do executável em pasta descartável
         if: always() && hashFiles('validar.exe') != ''
         run: |
-          curl.exe -fsSL --retry 2 https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest/download/Alysson.exe -o Alysson.exe
+          curl.exe -fsSL --retry 2 https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest/download/Aether.exe -o Aether.exe
           if ($LASTEXITCODE -ne 0) { throw "Download da versão anterior falhou" }
           Copy-Item Simulacao/canal.json canal.json
           .\validar.exe
+  setup:
+    needs: assinar
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            cpu: x64
+            suffix: ''
+          - runner: windows-11-arm
+            cpu: ARM64
+            suffix: _ARM64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 7
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: assinado
+      - name: Validar migração, registro e inicialização
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $root=Join-Path $env:LOCALAPPDATA 'Programs\Aether Browser'
+          $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          if ('${{ matrix.cpu }}' -eq 'x64') {
+            New-Item -ItemType Directory -Force $root | Out-Null
+            New-Item "$reg\AlyssonBrowser" -Force | Out-Null
+            Set-ItemProperty "$reg\AlyssonBrowser" InstallLocation $root
+            Copy-Item Aether.exe "$root\Alysson.exe"
+            Copy-Item Aether.exe "$root\Manutencao.exe"
+          }
+          $setup = Start-Process ".\Aether_Setup${{ matrix.suffix }}.exe" -ArgumentList '/S' -PassThru -Wait
+          if ($setup.ExitCode -ne 0) { throw "Setup failed: $($setup.ExitCode)" }
+          if (Test-Path "$root\Alysson.exe") {throw 'Legacy path'}
+          if ((Get-FileHash "$root\Aether.exe").Hash -ne (Get-FileHash '.\Aether${{ matrix.suffix }}.exe').Hash) {throw 'Wrong build'}
+          $class='HKCU:\Software\Classes\AetherHTML'
+          if ((Get-Item "$class\shell\open\command").GetValue('') -ne ('"'+$root+'\Aether.exe" "%1"')) {throw 'Protocol registration'}
+          if ((Get-ItemProperty "$class\Application").ApplicationName -ne 'Aether Browser') {throw 'ApplicationName'}
+          $app=Start-Process "$root\Aether.exe" -ArgumentList '--check' -PassThru -Wait
+          if ($app.ExitCode -ne 0) {throw 'WebView2 unavailable'}
+          Write-Output "${{ matrix.cpu }} installation, registry and WebView2 OK"
+          $app=Start-Process "$root\Aether.exe" -PassThru
+          for ($i=0; $i -lt 45; $i++) {
+            Start-Sleep 1
+            if (Test-Path "$root\logs.txt") {
+              if (Select-String -Path "$root\logs.txt" -SimpleMatch 'interface renderizada' -Quiet) {break}
+            }
+          }
+          if ($i -eq 45) {Get-Content "$root\logs.txt";throw 'UI timeout'}
+          Write-Output "${{ matrix.cpu }} UI rendered OK"
+          $app.Refresh()
+          $app.CloseMainWindow() | Out-Null
+          if (!$app.WaitForExit(15000)) {throw 'Shutdown failed'}
   publicar:
-    needs: [preparar, windows]
+    needs: [preparar, windows, setup]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -144,11 +201,10 @@ jobs:
           build=$(node -p "require('./build/update.json').build")
           tag="beta-${version#Beta }-build.$build"
           node -e "console.log(require('./build/update.json').notes.map(n=>'- '+n).join('\\n'))" >notes.md
-          cp build/Alysson.exe build/Aether.exe
-          cp build/Alysson_Setup.exe build/Aether_Setup.exe
-          gh release create "$tag" --draft --target "$REV" --title "Aether Browser $version ($build)" --notes-file notes.md build/{Aether.exe,Aether_Setup.exe,Alysson.exe,Alysson_Setup.exe,canal.json,update.json,update.sig}
+          # Older installed clients fetch this exact release URL.
+          cp build/Aether.exe build/Alysson.exe
+          gh release create "$tag" --draft --target "$REV" --title "Aether Browser $version ($build)" --notes-file notes.md build/{Aether.exe,Aether_Setup.exe,Aether_ARM64.exe,Aether_Setup_ARM64.exe,Alysson.exe,canal.json,update.json,update.sig}
           gh release download "$tag" --dir check
           node native/verify_release.cjs check
           cmp check/Aether.exe check/Alysson.exe
-          cmp check/Aether_Setup.exe check/Alysson_Setup.exe
           gh release edit "$tag" --draft=false --latest

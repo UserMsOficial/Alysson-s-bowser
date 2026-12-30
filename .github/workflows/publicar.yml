@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
-concurrency: publicar-alysson
+concurrency: publicar-aether
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -29,14 +29,16 @@ jobs:
           const b=Buffer.from(cfg.key,'base64')
           const pub=c.createPublicKey({format:'jwk',key:{kty:'RSA',n:b.subarray(27).toString('base64url'),e:b.subarray(24,27).toString('base64url')}})
           assert(c.verify('sha256',fs.readFileSync('update.json'),pub,fs.readFileSync('update.sig')))
-          assert.equal(c.createHash('sha256').update(fs.readFileSync('Alysson_Setup.exe')).digest('hex'),meta.sha256)
-          assert.equal(c.createHash('sha256').update(fs.readFileSync('Alysson.exe')).digest('hex'),meta.appSha256)
+          assert.equal(c.createHash('sha256').update(fs.readFileSync('Aether_Setup.exe')).digest('hex'),meta.sha256)
+          assert.equal(c.createHash('sha256').update(fs.readFileSync('Aether.exe')).digest('hex'),meta.appSha256)
           assert.equal(c.createHash('sha256').update(b).digest('hex'),'957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560')
           fs.writeFileSync('notes.md',meta.notes.map(s=>'- '+s).join('\n'))
           NODE
           version=$(node -p "require('./update.json').version")
           build=$(node -p "require('./update.json').build")
-          cp Alysson.exe Aether.exe
-          cp Alysson_Setup.exe Aether_Setup.exe
-          gh release create "beta-${version#Beta }-build.$build" Aether_Setup.exe Aether.exe Alysson_Setup.exe Alysson.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Aether Browser $version" --notes-file notes.md
+          assert_bundle() { test "$(sha256sum "$1" | cut -d' ' -f1)" = "$(node -p "require('./update.json').$2")"; }
+          assert_bundle Aether_ARM64.exe arm64Sha256
+          assert_bundle Aether_Setup_ARM64.exe arm64SetupSha256
+          cp Aether.exe Alysson.exe
+          gh release create "beta-${version#Beta }-build.$build" Aether_Setup.exe Aether.exe Aether_Setup_ARM64.exe Aether_ARM64.exe Alysson.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Aether Browser $version" --notes-file notes.md
 

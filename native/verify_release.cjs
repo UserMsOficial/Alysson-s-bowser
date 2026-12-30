@@ -17,6 +17,8 @@ assert.deepEqual(meta.notes,release.notes);
 assert.equal(sig.length,384);
 const pub=crypto.createPublicKey({format:'jwk',key:{kty:'RSA',n:blob.subarray(27).toString('base64url'),e:blob.subarray(24,27).toString('base64url')}});
 assert(crypto.verify('sha256',raw,pub,sig),'Assinatura inválida');
-assert.equal(hash(read('Alysson_Setup.exe')),meta.sha256);
-assert.equal(hash(read('Alysson.exe')),meta.appSha256);
-console.log('OK: build '+meta.build+' / '+meta.version+'; assinatura oficial e dois SHA-256 válidos.');
+assert.equal(hash(read('Aether_Setup.exe')),meta.sha256);
+assert.equal(hash(read('Aether.exe')),meta.appSha256);
+assert.equal(hash(read('Aether_ARM64.exe')),meta.arm64Sha256)
+assert.equal(hash(read('Aether_Setup_ARM64.exe')),meta.arm64SetupSha256)
+console.log('OK: build '+meta.build+' / '+meta.version+'; assinatura oficial e quatro SHA-256 válidos.');
