@@ -155,6 +155,8 @@ jobs:
           New-Item -ItemType Directory stage | Out-Null
           Copy-Item ".\Aether_Setup${{ matrix.suffix }}.exe" stage\Setup.exe
           $extract=Start-Process ".\stage\Setup.exe" -ArgumentList '/S /STAGE' -PassThru -Wait
+          Write-Output "Stage exit $($extract.ExitCode)"
+          Get-ChildItem stage | Select-Object Name,Length
           if ($extract.ExitCode -ne 0 -or (Get-FileHash 'stage\Aether.exe').Hash -ne (Get-FileHash '.\Aether${{ matrix.suffix }}.exe').Hash) {throw 'Invalid staged payload'}
           Write-Output 'Verified update extraction OK'
           $setup = Start-Process ".\Aether_Setup${{ matrix.suffix }}.exe" -ArgumentList '/S' -PassThru -Wait
@@ -253,3 +255,4 @@ jobs:
             esac
           done <assets.tsv
 # Corrigir leitura de caminhos dos ícones no LLVM para ARM64
+# Finalizar extração silenciosa pelo caminho de sucesso do instalador
