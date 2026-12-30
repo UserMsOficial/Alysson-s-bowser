@@ -9,7 +9,7 @@ permissions:
 concurrency: publicar-aether
 jobs:
   preparar:
-    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10108]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
+    if: (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[publicar 10109]')) && github.ref == 'refs/heads/main' && github.repository == 'UserMsOficial/Alysson-s-bowser'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -163,6 +163,11 @@ jobs:
           if ($setup.ExitCode -ne 0) { throw "Setup failed: $($setup.ExitCode)" }
           if (Test-Path "$root\Alysson.exe") {throw 'Legacy path'}
           if ((Get-FileHash "$root\Aether.exe").Hash -ne (Get-FileHash '.\Aether${{ matrix.suffix }}.exe').Hash) {throw 'Wrong build'}
+          $info=Get-ItemProperty "$reg\AetherBrowser"
+          if ($info.Publisher -ne 'Aether Project') {throw 'Missing publisher'}
+          $sum=(Get-ChildItem -File $root | Where-Object { $_.Name -notlike 'logs*.txt' } | Measure-Object -Sum Length).Sum
+          if ($info.EstimatedSize -ne [math]::Ceiling($sum/1024)) {throw "Wrong size $($info.EstimatedSize) vs $sum bytes"}
+          Write-Output "Aether Project registration OK, $($info.EstimatedSize) KiB"
           $class='HKCU:\Software\Classes\AetherHTML'
           if ((Get-Item "$class\shell\open\command").GetValue('') -ne ('"'+$root+'\Aether.exe" "%1"')) {throw 'Protocol registration'}
           if ((Get-ItemProperty "$class\Application").ApplicationName -ne 'Aether Browser') {throw 'ApplicationName'}
