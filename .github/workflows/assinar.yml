@@ -51,7 +51,8 @@ jobs:
           export CXX=x86_64-w64-mingw32-g++-posix
           tail -4 native/compilar.sh | bash -e &
           compiler=$!
-          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o build/messages.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
+          x86_64-w64-mingw32-windres native/accounts.rc -O coff -o build/accounts.o
+          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o build/messages.o build/accounts.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
           wait "$compiler"
       - name: Testar interface com Playwright
         env:
@@ -123,6 +124,9 @@ jobs:
         with:
           name: assinado
           path: Simulacao
+      - name: Testar contas locais e senha
+        run: .\validar.exe --accounts
+        timeout-minutes: 2
       - name: Testar perfis, cookies e downloads no WebView2
         run: .\validar.exe --files
       - name: Testar instalação e remoção do AdBlock
