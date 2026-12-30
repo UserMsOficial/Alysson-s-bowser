@@ -20,7 +20,7 @@ function assigned(url){
  return !priv&&Number.isInteger(s)&&s>0&&s<4?s:0
 }
 function showSpace(){
- let b=$('#identity'),t=cur();b.hidden=priv||!t||!['home','web'].includes(t.type);
+ let b=$('#identity'),t=cur();b.hidden=priv||!t||t.space===5||!['home','web'].includes(t.type);
  if(b.hidden)return;
  let i=t.space||0;b.style.color=tones[i];b.title=L('Identidade','Identity')+' · '+spaces()[i];b.setAttribute('aria-label',b.title);
  b.lastElementChild.textContent=i?spaces()[i]:''

@@ -1,6 +1,6 @@
 {
- "build":10111,
+ "build":10112,
  "version":"Beta 1.0",
- "notes":["Aba isolada com HTTPS e sem extensões.","Permissões de câmera, microfone e localização por uso.","Histórico de downloads protegido pelo Windows.","Links com códigos de acesso ficam fora do histórico.","Bloqueio de certificados inválidos e de novas extensões com acesso privilegiado."],
- "notesEn":["Isolated tabs use HTTPS and disable extensions.","One-time camera, microphone and location permissions.","Windows protects download history.","Sign-in codes are excluded from history.","Invalid certificates and new extensions with privileged access are blocked."]
+ "notes":["Limpe os dados de uma identidade ou de todas.","O painel ChatGPT mantém o perfil durante o login.","Adie a atualização por 24 horas.","Correções na atualização e na janela privada.","Exporte favoritos em HTML e importe senhas de um CSV.","Pasta de downloads e proteção contra rastreamento em todas as identidades."],
+ "notesEn":["Clear data for one identity or all of them.","ChatGPT sign-in stays in the panel profile.","Postpone an update for 24 hours.","Update and private window fixes.","Export HTML bookmarks and import passwords from CSV.","Download folder and tracking settings apply to all identities."]
 }

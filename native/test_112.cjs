@@ -1,0 +1,46 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+;(async () => {
+ const browser=await chromium.launch({executablePath:process.env.CHROME})
+ try{
+  const p=await browser.newPage({viewport:{width:1365,height:768}})
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.message))
+  p.setDefaultTimeout(4500)
+  await p.addInitScript(()=>{
+   window.messages=[];window.chrome=window.chrome||{}
+   window.chrome.webview={postMessage:m=>{
+    messages.push(m)
+    if(m.cmd==='ready')setTimeout(()=>emit({event:'init',data:{},priv:false}),1)
+   },addEventListener:(k,f)=>window.emit=data=>f({data})}
+  })
+  await p.goto('file://'+process.cwd()+'/native/packed.html')
+  await p.waitForFunction(()=>ready)
+  await p.evaluate(()=>page('settings'))
+  assert.equal(await p.inputValue('#clearScope'),'-1')
+  await p.selectOption('#clearScope','2')
+  await p.click('#clear-sites')
+  assert.deepEqual(await p.evaluate(()=>messages.filter(m=>m.cmd==='clear').pop()),{cmd:'clear',scope:2,kind:'sites'})
+  await p.selectOption('#clearScope','-1')
+  await p.click('#clear-passwords')
+  assert.deepEqual(await p.evaluate(()=>messages.filter(m=>m.cmd==='clear').pop()),{cmd:'clear',scope:-1,kind:'passwords'})
+  await p.click('#importPasswords');await p.click('#exportStars')
+  assert(await p.evaluate(()=>['importPasswords','exportStars'].every(cmd=>messages.some(m=>m.cmd===cmd&&Object.keys(m).length===1))))
+  await p.evaluate(()=>{emit({event:'popup',url:'https://login.live.com/',id:999,space:5})
+    emit({event:'tab',id:999,url:'https://login.live.com/',title:'Sign in',visit:true});persist()})
+  assert(await p.evaluate(()=>cur().space===5&&!JSON.stringify(messages.at(-1).data).includes('login.live.com')))
+  assert(!await p.isVisible('#vault'))
+  await p.evaluate(()=>{closeTab(999);add('https://site.example/');emit({event:'update',state:'available',required:true,offer:{build:99,notes:['Test']}})})
+  await p.click('#gateLater')
+  assert(await p.evaluate(()=>messages.some(m=>m.cmd==='later')))
+  await p.evaluate(()=>emit({event:'update',state:'later',required:false,offer:{build:99}}))
+  assert(!await p.isVisible('#gate')&&await p.isVisible('#notice'))
+  await p.evaluate(()=>{emit({event:'update',state:'downloading',required:true,offer:{build:99}});emit({event:'update',state:'error',required:false,offer:{build:99}});go('https://continued.example/')})
+  assert(await p.evaluate(()=>!document.querySelector('#gate').open&&messages.some(m=>m.cmd==='go'&&m.url==='https://continued.example/')))
+  await p.evaluate(()=>{page('settings');selectLanguage('en');filterOptions()})
+  assert(await p.getByText('Clear data',{exact:true}).count()>0)
+  await p.screenshot({path:'build/112.png'})
+  assert.deepEqual(errors,[])
+  console.log('OK: identities, export and import commands, panel privacy, update recovery, English')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

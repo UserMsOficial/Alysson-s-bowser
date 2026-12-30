@@ -52,7 +52,7 @@ function validLink(url){try{let a=new URL(url);return typeof url==='string'&&/^h
 function hostOf(url){try{return new URL(url).hostname}catch{return ''}}
 let icons=new Map;
 function rememberIcon(t){
- if(priv||prefs.noHistory||t.space===4)return;
+ if(priv||prefs.noHistory||t.space>=4)return;
  let host=hostOf(t.url);if(!host||t.icon.length>90000)return;
  let image=new Image;image.onload=()=>{
   if(priv||prefs.noHistory||!historyRows.some(a=>hostOf(a.url)===host)&&!stars.some(a=>hostOf(a.url)===host))return;
@@ -112,18 +112,19 @@ function shieldMenu(){
  };r.append(b);
  let close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>select(selected);r.append(close)
  let domains=document.createElement('div');domains.id='shieldBreakdown';r.append(domains);shieldBreakdown(t)
- if(!priv&&t.space!==4){let report=document.createElement('button');report.textContent=L('Este site não funcionou','This site did not work');report.onclick=()=>shieldReport(t);r.append(report)}
+ if(!priv&&!(t.space>=4)){let report=document.createElement('button');report.textContent=L('Este site não funcionou','This site did not work');report.onclick=()=>shieldReport(t);r.append(report)}
  layout()
 }
 function updateGate(m){
  let d=$('#gate');if(!m.required){if(d.open)d.close();return}
  if(!d.open){persist();d.showModal()}
  document.getElementById("gateStatus").textContent="";let busy=m.state==='downloading'||m.state==='checking';
- $('#gateMessage').textContent=m.state==='error'?'Não foi possível verificar ou instalar a atualização. Confira sua conexão e tente novamente.':m.state==='transfers'?'Aguarde a conclusão das transferências ou cancele os downloads pendentes.':busy?'Verificando os arquivos da atualização…':'Para continuar, atualize e reinicie o navegador. O perfil será mantido.';
+ $('#gateMessage').textContent=m.state==='error'?'Não foi possível verificar ou instalar a atualização. Confira sua conexão e tente novamente.':m.state==='transfers'?'Aguarde a conclusão das transferências ou cancele os downloads pendentes.':busy?'Verificando os arquivos da atualização…':L('Salve seu trabalho antes de reiniciar.','Save your work before restarting.');
  $('#gateNotes').replaceChildren();
  for(let text of englishUI&&m.offer?.notesEn||m.offer?.notes||[]){let el=document.createElement('li');el.textContent=text;$('#gateNotes').append(el)}
+ $('#gateLater').disabled=busy;$('#gateLater').textContent=L('Adiar por 24 horas','Remind me in 24 hours');
  $('#gateApply').disabled=busy;$('#gateCancel').hidden=m.state!=='transfers';
- $('#gateApply').textContent=m.state==='error'?'Tentar novamente':'Atualizar e reiniciar'
+ $('#gateApply').textContent=m.state==='error'?L('Tentar novamente','Try again'):L('Atualizar e reiniciar','Update and restart')
 }
 
 // Filter before recording. Never alter the live URL used by a login flow.
@@ -148,7 +149,7 @@ function restoreRows(d){
  d.session=[];d.workspace=[];
  session.forEach((url,i)=>{
   const w=workspace?.[i]||{};
-  if(!recordable(url)||w.space===4||prefs.noHistory||prefs.clearExit)return;
+  if(!recordable(url)||w.space>=4||prefs.noHistory||prefs.clearExit)return;
   d.session.push(url);d.workspace.push(w)
  });
  scrubOld=history.length!==historyRows.length||session.length!==d.session.length;
@@ -163,4 +164,28 @@ function privacyControls(check){
  ${check('httpsOnly',L('Somente HTTPS','HTTPS only'),L('Bloqueia páginas HTTP, inclusive na rede local.','Blocks HTTP pages, including local sites.'))}
  ${check('clipboard',L('Bloquear leitura da área de transferência','Block clipboard access'),L('Você ainda pode colar texto com Ctrl + V.','You can still paste with Ctrl + V.'))}
  <div class="line"><div>${L('Permissões temporárias','Temporary permissions')}<div class="sub">${L('Câmera, microfone e localização pedem confirmação a cada solicitação.','Confirm each camera, microphone or location request.')}</div></div></div>`
+}
+
+function clearData(kind){
+ const scope=Number($('#clearScope').value);
+ if(Number.isInteger(scope)&&scope>=-1&&scope<=5)post('clear',{kind,scope})
+}
+function dataOptions(){
+ const labels=priv?{'-1':L('Esta janela privada','This private window'),0:L('Privada','Private'),5:'ChatGPT'}:
+ {'-1':L('Todas as identidades','All identities'),0:L('Padrão','Default'),1:L('Pessoal','Personal'),2:L('Trabalho','Work'),3:L('Secundária','Secondary'),4:L('Abas isoladas abertas','Open isolated tabs'),5:'ChatGPT'};
+ const actions=[
+  ['sites',L('Cookies e dados dos sites','Cookies and site data'),L('Excluir dados','Clear data')],
+  ['cache',L('Imagens e arquivos temporários','Cached images and files'),L('Limpar cache','Clear cache')],
+  ['permissions',L('Permissões e ajustes dos sites','Site permissions and settings'),L('Redefinir','Reset')],
+  ['passwords',L('Senhas salvas','Saved passwords'),L('Excluir senhas','Delete passwords')]
+ ];
+ return `<h3>${L('Limpar dados','Clear data')}</h3>
+ <label>${L('Identidade','Identity')}<select id="clearScope">${Object.keys(labels).sort((a,b)=>a-b).map(k=>'<option value="'+k+'">'+labels[k]+'</option>').join('')}</select></label>
+ <p class="sub">${priv?L('A janela normal fica separada.','The regular window is separate.'):L('Todas inclui o painel ChatGPT e as abas isoladas abertas. A janela privada fica separada. O cofre local pertence à identidade Padrão.','All includes ChatGPT and open isolated tabs. Private windows are separate. The local vault belongs to Default.')}</p>
+ ${actions.filter(([k])=>!priv||k!=='passwords').map(([k,title,action])=>`<div class="line">${title}<button id="clear-${k}" onclick="clearData('${k}')">${action}</button></div>`).join('')}`
+}
+function transferOptions(){
+ if(priv)return '';
+ return `<div class="line"><div class="grow">${L('Exportar favoritos','Export bookmarks')}<div class="sub">${L('Arquivo HTML compatível com outros navegadores.','HTML file for other browsers.')}</div></div><button id="exportStars" onclick="persist();post('exportStars')">${L('Salvar HTML','Save HTML')}</button></div>
+ <div class="line"><div class="grow">${L('Importar senhas','Import passwords')}<div class="sub">${L('CSV UTF-8 com url, username e password. No site HTTPS, use a chave na barra para consultar. Sem preenchimento automático.','UTF-8 CSV with url, username and password. On an HTTPS site, select the key to view. No autofill.')}</div></div><button id="importPasswords" onclick="post('importPasswords')">${L('Escolher CSV','Choose CSV')}</button></div>`
 }

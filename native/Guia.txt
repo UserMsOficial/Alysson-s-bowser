@@ -53,5 +53,12 @@ O idioma padrão segue o Windows em português ou inglês e usa inglês nos dema
 Segurança e privacidade
 Abra Menu > Nova aba isolada para iniciar uma sessão sem extensões ou senhas salvas. Essa aba aceita páginas HTTPS. Arquivos baixados ficam no disco. Feche também as janelas de login abertas pela aba.
 Em Configurações > Segurança, ative Somente HTTPS para bloquear páginas HTTP em todas as abas. Sites antigos e aparelhos na rede local podem parar de abrir. Certificados inválidos são recusados.
-Confira o endereço antes de permitir o uso da câmera, do microfone ou da localização. Para remover autorizações antigas, use Redefinir permissões e ajustes no perfil padrão.
+Confira o endereço antes de permitir o uso da câmera, do microfone ou da localização. Para remover autorizações antigas, use Redefinir permissões e ajustes na identidade escolhida.
 O Windows protege os registros locais de downloads, a fila em segundo plano e o catálogo de extensões. Outros programas com acesso à sua conta podem ter acesso aos dados. O WebView2 gerencia senhas e cookies.
+
+Dados e atualizações
+Em Configurações, escolha a identidade ou Todas antes de limpar. Sites abertos podem criar cookies de novo. Histórico, favoritos e lista de downloads são compartilhados.
+Exporte os favoritos em HTML. Esse arquivo pode conter endereços pessoais.
+Para importar senhas, escolha um CSV UTF-8 com as colunas url, username e password. Só entram sites HTTPS. Confira o resultado e apague o CSV se não precisar dele. O arquivo original continua sem proteção.
+Na identidade padrão, clique na chave e confirme para ver a senha do site. Quem tiver acesso à sua sessão do Windows também pode vê-la. Limpar senhas em Padrão ou Todas apaga o cofre.
+Escolha Adiar para receber o aviso da mesma atualização em 24 horas. Você pode atualizar antes em Sobre.

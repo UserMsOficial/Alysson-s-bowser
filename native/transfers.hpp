@@ -28,7 +28,7 @@ void notifyFile(){
  if(priv||!prefs.value("notify",true)||GetForegroundWindow()==win)return;
  NOTIFYICONDATAW n{sizeof n};n.hWnd=win;n.uID=10;n.uFlags=NIF_ICON|NIF_TIP;
  n.hIcon=LoadIcon(GetModuleHandle(nullptr),MAKEINTRESOURCE(1));wcscpy(n.szTip,brand);
- Shell_NotifyIconW(NIM_ADD,&n);n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_INFO;wcscpy(n.szInfoTitle,brand);wcscpy(n.szInfo,L"Download concluído. Abra Downloads para ver o arquivo.");
+ Shell_NotifyIconW(NIM_ADD,&n);n.uFlags=NIF_INFO;n.dwInfoFlags=NIIF_INFO;wcscpy(n.szInfoTitle,brand);wcscpy(n.szInfo,english?L"Download complete. Open Downloads to view the file.":L"Download concluído. Abra Downloads para ver o arquivo.");
  Shell_NotifyIconW(NIM_MODIFY,&n);SetTimer(win,10,15000,nullptr);
 }
 fs::path category(fs::path p){

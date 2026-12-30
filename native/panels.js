@@ -28,7 +28,7 @@ function suggestions(e){
  const raw=addr.value,term=raw.toLowerCase().trim(),r=$('#rail')
  choice=-1;matches=[]
  const candidates=[],seen=new Set()
- if(!priv&&cur().space!==4&&term)for(const row of [...historyRows,...stars]){
+ if(!priv&&!(cur().space>=4)&&term)for(const row of [...historyRows,...stars]){
   if(seen.has(row.url)||!recordable(row.url)||!/^https?:\/\//i.test(row.url))continue
   seen.add(row.url)
   const full=row.url.toLowerCase(),title=String(row.title||'').toLowerCase()

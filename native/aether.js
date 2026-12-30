@@ -15,14 +15,14 @@ function arrange(){
 function decorate(){
  for(let [i,node] of [...strip.children].entries()){
   let t=tabs[i];node.setAttribute('role','tab');node.tabIndex=t.id===selected?0:-1;node.setAttribute('aria-selected',String(t.id===selected));node.setAttribute('aria-label',node.title);node.querySelector('button').tabIndex=-1;node.classList.toggle('pin',!!t.pin);
-  if(t.space){node.style.boxShadow="inset 3px 0 "+tones[t.space];node.title=spaces()[t.space]+" · "+node.title}if(t.group){node.style.borderBottom='2px solid '+t.color;node.title=t.group+' · '+node.title;node.querySelector('.grow').prepend(t.group+' / ')}
+  if(t.space){node.style.boxShadow="inset 3px 0 "+tones[t.space];node.title=(t.space===5?"ChatGPT":spaces()[t.space])+" · "+node.title}if(t.group){node.style.borderBottom='2px solid '+t.color;node.title=t.group+' · '+node.title;node.querySelector('.grow').prepend(t.group+' / ')}
  }
 }
 function context(id){
  select(id);let t=cur(),r=$('#rail');r.hidden=false;panel='tabs';r.replaceChildren();
  function button(s,f){let b=document.createElement('button');b.textContent=s;b.onclick=()=>{select(id);f();tabstrip();layout();persist()};r.append(b)}
  button(t.pin?'Desafixar':'Fixar',()=>{t.pin=!t.pin;tabs.sort((a,b)=>+!!b.pin-+!!a.pin)});
- if(!t.url||recordable(t.url))button('Duplicar',()=>add(t.url,t.type==='web'?'home':t.type,true,t.space));
+ if(t.space!==5&&(!t.url||recordable(t.url)))button('Duplicar',()=>add(t.url,t.type==='web'?'home':t.type,true,t.space));
  button('Fechar outras',()=>{for(let a of [...tabs])if(a!==t&&!a.pin)closeTab(a.id)});
  button(t.mute?'Ativar som':'Silenciar',()=>act('mute',{on:!t.mute}));
  let input=document.createElement('input');input.maxLength=24;input.placeholder='Nome do grupo';input.value=t.group||'';input.style.width='130px';r.append(input);

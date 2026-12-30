@@ -18,7 +18,8 @@ g++ -std=c++20 -O2 native/test_filters.cpp -o build/filters && build/filters
 bash native/wizard.sh
 CXX=x86_64-w64-mingw32-g++-posix
 x86_64-w64-mingw32-gcc-posix -Os -c native/miniz/miniz.c -o build/mz.o
+$CXX -std=c++20 -Os -DNDEBUG -c native/messages.cpp -o build/messages.o
 $CXX -std=c++20 -Os -DNDEBUG -Ibuild -c native/main.cpp -o build/main.o
 (cd native; node pack.cjs; x86_64-w64-mingw32-windres app.rc -O coff -o ../build/app.o)
-$CXX -municode -mwindows -static -s build/main.o build/mz.o build/app.o -o build/Aether.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
+$CXX -municode -mwindows -static -s build/main.o build/messages.o build/mz.o build/app.o -o build/Aether.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
 makensis native/installer.nsi
