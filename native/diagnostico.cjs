@@ -7,7 +7,7 @@ const fs=require('fs');
  for(const mode of ['home','private','restore','malformed','missing']){
  const p=await browser.newPage();
  const errors=[];p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/*',route=>route.request().url()==='https://alysson.invalid/index.html'?route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync('native/packed.html')}):route.abort());
+ await p.route('**/*',route=>route.request().url()==='https://aether.invalid/index.html'?route.fulfill({status:200,contentType:'text/html; charset=utf-8',body:fs.readFileSync('native/packed.html')}):route.abort());
  await p.addInitScript(mode=>{
   window.messages=[];window.chrome=window.chrome||{};
   window.chrome.webview={postMessage:m=>{
@@ -19,7 +19,7 @@ const fs=require('fs');
    },15)
   },addEventListener:(name,fn)=>window.emit=data=>fn({data})};
  },mode);
- await p.goto('https://alysson.invalid/index.html');
+ await p.goto('https://aether.invalid/index.html');
  if(mode!=='missing'){
  await p.waitForFunction(()=>messages.some(m=>m.cmd==='painted'),null,{timeout:3500});
  assert.equal(await p.locator('.sel').count(),1);

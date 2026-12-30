@@ -1,5 +1,5 @@
 // Compiled into the browser and the installed maintenance copy. No WebView is
-// created by the helper. Its target is always its own sibling Alysson.exe.
+// created by the helper. Its target is always its own sibling Aether.exe.
 constexpr auto keyPin="957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560";
 void pin(const J& cfg){
  require(cfg.at("repo")==official&&hex(digest(decode(cfg.at("key"))))==keyPin);
@@ -61,9 +61,9 @@ bool replaceApp(const fs::path& target,const string& bytes,const string& hash,Te
 }
 int maintain(const wstring& args,bool admin){
  wchar_t path[32768]{};GetModuleFileNameW(nullptr,path,32768);
- fs::path helper(path),dir=helper.parent_path(),target=dir/L"Alysson.exe";
- if(GetFileAttributesW((dir/L"Aether.exe").c_str())!=INVALID_FILE_ATTRIBUTES)target=dir/L"Aether.exe";
- if(_wcsicmp(helper.filename().c_str(),L"Manutencao.exe"))return 1;
+ fs::path helper(path),dir=helper.parent_path(),target=dir/L"Aether.exe";
+
+ if(_wcsicmp(helper.filename().c_str(),L"AetherMaintenance.exe"))return 1;
  bool restart=false;fs::path cache;
  try{
   wistringstream input(args);wstring mode;int build=0;DWORD pid=0;
@@ -77,14 +77,14 @@ int maintain(const wstring& args,bool admin){
    else require(GetLastError()==ERROR_INVALID_PARAMETER);
    restart=true;
    PWSTR local=nullptr;require(SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&local)));
-   cache=fs::path(local)/L"AlyssonBrowser"/L"Updates";CoTaskMemFree(local);
+   cache=dataRoot(local)/L"Updates";CoTaskMemFree(local);
   }
   // Elevated maintenance never takes a target, file or URL from the caller.
-  auto load=[&](string name,size_t cap){return admin?get(official,name,cap):readSmall(cache/wide(name),cap);};
+  auto load=[&](string name,size_t cap){return admin?get(official,name=="Aether.exe"?asset:name,cap):readSmall(cache/wide(name),cap);};
   auto cfg=readChannel(dir/L"canal.json");pin(cfg);
   auto meta=load("update.json",65536);verify(cfg,meta,load("update.sig",512));
   auto info=J::parse(meta);require(info.at("repo")==official&&info.at("build")==build);
-  auto bytes=load("Alysson.exe",64*1024*1024);string hash=info.at("appSha256");
+  auto bytes=load("Aether.exe",64*1024*1024);string hash=info.at(hashField);
   require(bytes.starts_with("MZ")&&hex(digest(bytes))==hash);
   TempFile backup;
   bool denied=!replaceApp(target,bytes,hash,backup);
@@ -95,7 +95,7 @@ int maintain(const wstring& args,bool admin){
     backup.path.clear(); // preserve the previous binary if restoration failed
     require(false);
    }
-   for(auto f:{L"Alysson.exe",L"update.json",L"update.sig"})DeleteFileW((cache/f).c_str());
+   for(auto f:{L"Aether.exe",L"update.json",L"update.sig"})DeleteFileW((cache/f).c_str());
   }
   return 0;
  }catch(...){

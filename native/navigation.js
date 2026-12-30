@@ -1,6 +1,6 @@
 const providers={Google:'https://www.google.com/search?q=',DuckDuckGo:'https://duckduckgo.com/?q=',Bing:'https://www.bing.com/search?q=',Brave:'https://search.brave.com/search?q='};
 function searchUrl(term){return (Object.hasOwn(providers,prefs.engine)?providers[prefs.engine]:providers.Google)+encodeURIComponent(term)}
-function addressLabel(){return 'Pesquisar com '+(Object.hasOwn(providers,prefs.engine)?prefs.engine:'Google')+' ou digitar endereço'}
+function addressLabel(){return (englishUI?'Search with ':'Pesquisar com ')+(Object.hasOwn(providers,prefs.engine)?prefs.engine:'Google')+(englishUI?' or enter address':' ou digitar endereço')}
 const light=matchMedia('(prefers-color-scheme: light)');
 light.addEventListener('change',()=>{if(ready)theme()});
 const normalize=s=>String(s).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
@@ -52,7 +52,7 @@ function validLink(url){try{let a=new URL(url);return typeof url==='string'&&/^h
 function hostOf(url){try{return new URL(url).hostname}catch{return ''}}
 let icons=new Map;
 function rememberIcon(t){
- if(priv||prefs.noHistory)return;
+ if(priv||prefs.noHistory||t.space===4)return;
  let host=hostOf(t.url);if(!host||t.icon.length>90000)return;
  let image=new Image;image.onload=()=>{
   if(priv||prefs.noHistory||!historyRows.some(a=>hostOf(a.url)===host)&&!stars.some(a=>hostOf(a.url)===host))return;
@@ -117,7 +117,7 @@ function updateGate(m){
  document.getElementById("gateStatus").textContent="";let busy=m.state==='downloading'||m.state==='checking';
  $('#gateMessage').textContent=m.state==='error'?'Não foi possível verificar ou instalar a atualização. Confira sua conexão e tente novamente.':m.state==='transfers'?'Aguarde a conclusão das transferências ou cancele os downloads pendentes.':busy?'Verificando os arquivos da atualização…':'Para continuar, atualize e reinicie o navegador. O perfil será mantido.';
  $('#gateNotes').replaceChildren();
- for(let text of m.offer?.notes||[]){let el=document.createElement('li');el.textContent=text;$('#gateNotes').append(el)}
+ for(let text of englishUI&&m.offer?.notesEn||m.offer?.notes||[]){let el=document.createElement('li');el.textContent=text;$('#gateNotes').append(el)}
  $('#gateApply').disabled=busy;$('#gateCancel').hidden=m.state!=='transfers';
  $('#gateApply').textContent=m.state==='error'?'Tentar novamente':'Atualizar e reiniciar'
 }

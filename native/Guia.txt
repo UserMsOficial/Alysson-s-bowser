@@ -1,4 +1,4 @@
-Aether Browser Beta 1.0  |  Windows x64
+Aether Browser Beta 1.0  |  Windows x64 e ARM64
 
 Instalação
 O instalador cria um atalho no menu Iniciar e, opcionalmente, na área de trabalho. O aplicativo usa o Microsoft Edge WebView2. Se o componente estiver ausente ou desatualizado, o instalador solicitará sua instalação pela internet. A pasta padrão é %LOCALAPPDATA%\Programs\Aether Browser. A instalação é individual. Este instalador não possui certificado Authenticode. Mantenha as proteções do Windows ativadas.
@@ -18,7 +18,7 @@ Em Downloads, escolha a pasta padrão e ative ou desative a pergunta antes de sa
 Ctrl+Shift+N abre a janela privada. Downloads permanecem no disco. A janela privada não oculta a conexão dos sites ou da rede.
 Em Configurações, escolha o nível de prevenção de rastreamento, o registro do histórico local e o bloqueio de novos pedidos de localização, câmera, microfone e notificações. Para revogar autorizações anteriores, redefina permissões e ajustes. Páginas abertas podem exigir recarregamento.
 O histórico local e as abas da sessão são listas diferentes. Limpar histórico ao sair descarta as duas no encerramento normal. O cache e os dados dos sites podem ser excluídos separadamente. A exclusão dos dados dos sites pode encerrar sessões.
-O perfil fica em %LOCALAPPDATA%\AlyssonBrowser. O arquivo state.json contém preferências, histórico local, favoritos e abas salvas protegidas pela conta do Windows via DPAPI. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
+O perfil fica em %LOCALAPPDATA%\AetherBrowser (instalações atualizadas mantêm o diretório anterior). O arquivo state.json contém preferências, histórico local, favoritos e abas salvas protegidas pela conta do Windows via DPAPI. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
 
 Extensões
 Na Chrome Web Store, abra a página de uma extensão e clique em Instalar extensão na barra do Aether. Confira as permissões antes de aceitar. O navegador valida a assinatura da loja e o ID. Ele descarta o pacote e mantém apenas os arquivos de uso da extensão no perfil até a remoção. Arquivos locais do usuário são preservados. Algumas APIs e botões da loja dependem do navegador de origem.
@@ -29,7 +29,6 @@ O painel opcional do ChatGPT só carrega ao abrir. Usa uma sessão separada, sem
 
 Atualizações
 A janela principal verifica o GitHub na abertura e a cada seis horas. Quando uma atualização assinada estiver disponível, selecione Atualizar e reiniciar para continuar. Aguarde os downloads em andamento ou cancele-os. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar o aplicativo. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
-Canal oficial: https://github.com/UserMsOficial/Alysson-s-bowser/releases
 
 Suporte
 F8 abre logs.txt na pasta do aplicativo ou, sem permissão de escrita, no perfil. Se a interface não responder, aguarde o aviso de recuperação. O parâmetro --recovery permite abrir a janela simplificada. A desinstalação pelo Windows preserva os dados do perfil e o WebView2 compartilhado.
@@ -46,3 +45,7 @@ Os ícones são guardados localmente após a visita. A primeira visita a um site
 A cidade do clima é enviada ao Open-Meteo quando preenchida. A pré-conexão, se ativada, contata até dois domínios do histórico antes de abrir a página. Desative essas opções para evitar tais requisições.
 A cópia state.bak conserva a geração anterior. O perfil protegido depende da conta do Windows. Exporte dados antes de migrar de conta. O histórico de downloads e os metadados de extensões ficam em arquivos separados. Não envie esses arquivos ou logs sem revisar o conteúdo.
 Se a conexão falhar, uma atualização já verificada continua pendente. Sem aviso verificado, é possível navegar offline. O Windows deve ter o WebView2 Evergreen disponível. Em redes restritas, solicite à equipe de TI a instalação do runtime. Uma extensão pode depender de APIs ausentes. Downloads autenticados não podem ser retomados pelo BITS de outra sessão.
+
+Identidades, notícias e idioma
+O botão de pessoa abre o site em outra aba separada. Pessoal, Trabalho e Secundária têm cookies distintos. Marque Lembrar para guardar uma regra para o endereço exato. A opção Isolada usa um grupo de processos adicional, sem restauração da aba, e exige mais memória. Os downloads permanecem no computador. Feche as abas para encerrar o uso da identidade. As identidades não são contas de segurança do Windows.
+O idioma padrão segue o Windows em português ou inglês e usa inglês nos demais idiomas. Altere em Configurações > Idioma. Reinicie para aplicar a alteração ao WebView2. Notícias usa o feed da BBC somente ao abrir essa página em uma janela comum. Não há envio do histórico à BBC.

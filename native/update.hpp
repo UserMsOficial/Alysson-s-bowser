@@ -6,6 +6,11 @@ namespace updates {
 J release,channel,offer;
 bool busy=false;
 constexpr auto official="UserMsOficial/Alysson-s-bowser";
+#if defined(__aarch64__) || defined(_M_ARM64)
+constexpr auto asset="Aether_ARM64.exe",hashField="arm64Sha256";
+#else
+constexpr auto asset="Aether.exe",hashField="appSha256";
+#endif
 struct NoRelease{};
 struct Internet {
  HINTERNET h;
@@ -34,7 +39,10 @@ string get(const string &repo,const string& asset,size_t maxBytes,bool api=false
 string digest(const string& data){
  BCRYPT_ALG_HANDLE a=nullptr;string hash(32,0);
  require(BCryptOpenAlgorithmProvider(&a,BCRYPT_SHA256_ALGORITHM,nullptr,0)==0);
- auto hr=BCryptHash(a,nullptr,0,(PUCHAR)data.data(),data.size(),(PUCHAR)hash.data(),32);
+ BCRYPT_HASH_HANDLE h=nullptr;auto hr=BCryptCreateHash(a,&h,nullptr,0,nullptr,0,0);
+ if(!hr)hr=BCryptHashData(h,(PUCHAR)data.data(),(ULONG)data.size(),0);
+ if(!hr)hr=BCryptFinishHash(h,(PUCHAR)hash.data(),32,0);
+ if(h)BCryptDestroyHash(h);
  BCryptCloseAlgorithmProvider(a,0);require(hr==0);return hash;
 }
 string hex(const string& s){
@@ -92,17 +100,17 @@ void configure(){
  }catch(...){toast("O arquivo de canal não pôde ser validado.");}
 }
 void install(string bytes,string meta,string signature){
- for(auto name:{L"AlyssonPrivate",L"AlyssonRecovery"})if(FindWindow(name,nullptr)){event("available");toast("Feche a janela privada ou de recuperação antes de atualizar.");return;}
+ for(auto name:{L"AetherPrivate",L"AetherRecovery"})if(FindWindow(name,nullptr)){event("available");toast("Feche a janela privada ou de recuperação antes de atualizar.");return;}
  for(auto& j:jobs){COREWEBVIEW2_DOWNLOAD_STATE state{};j.op->get_State(&state);BOOL resume=FALSE;j.op->get_CanResume(&resume);if(resume||state==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS){event("available");toast("Aguarde a conclusão dos downloads.");return;}}
  try{
   if(IsUserAnAdmin()){event("available");toast("Reabra o navegador sem privilégios de administrador para atualizar.");return;}
-  auto helper=exe.parent_path()/L"Manutencao.exe";
+  auto helper=exe.parent_path()/L"AetherMaintenance.exe";
   require(fs::is_regular_file(helper));
   auto folder=base/L"Updates";fs::create_directories(folder);
   auto stage=[&](wstring name,const string& content){
    auto path=folder/name;DeleteFileW(path.c_str());require(writeNew(path,content));
   };
-  stage(L"Alysson.exe",bytes);stage(L"update.json",meta);stage(L"update.sig",signature);
+  stage(L"Aether.exe",bytes);stage(L"update.json",meta);stage(L"update.sig",signature);
   require(launch(helper,L"--apply "+to_wstring(offer.at("build").get<int>())+L" "+to_wstring(GetCurrentProcessId())));
   trace("Reiniciando para aplicar atualizacao");SendMessageW(win,WM_CLOSE,0,0);
  }catch(...){trace("Falha ao preparar arquivos de atualizacao");event("error");}
@@ -138,8 +146,8 @@ void check(bool download=false,bool silent=false){
    string bytes;
    if(download){
     require(info.at("build").get<int>()>current&&info.at("build").get<int>()>=prior.at("build").get<int>());
-    bytes=get(repo,"Alysson.exe",64*1024*1024);
-    require(hex(digest(bytes))==info.at("appSha256").get<string>());
+    bytes=get(repo,asset,64*1024*1024);
+    require(hex(digest(bytes))==info.at(hashField).get<string>());
    }
    defer([trusted,info,current,download,bytes=move(bytes),data=move(data),signature=move(signature)]()mutable{
     busy=false;

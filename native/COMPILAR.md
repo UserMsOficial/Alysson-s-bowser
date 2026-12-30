@@ -10,7 +10,7 @@ Use MinGW-w64 x86_64 com GCC 14 ou posterior, binutils, Node.js para empacotar o
 
 O script teste.cjs usa Playwright com Chromium e um substituto local para a comunicação do WebView2. Execute na pasta pai após compilar, com Chromium instalado e a variável CHROME apontando para seu executável. Os testes da interface não substituem o teste dos componentes nativos.
 
-Em Windows x64, teste o instalador com e sem o runtime, a pasta escolhida, o atalho e a desinstalação. Verifique navegação em HTTPS, abertura e fechamento de abas, histórico após reiniciar, privacidade de uma janela separada, suspensão, downloads e a importação com uma cópia de dados de teste. Confirme que o painel não inicia quando o botão está oculto. O aplicativo usa %LOCALAPPDATA%\AlyssonBrowser. Leia Guia.txt para detalhes e limitações.
+Em Windows x64, teste o instalador com e sem o runtime, a pasta escolhida, o atalho e a desinstalação. Verifique navegação em HTTPS, abertura e fechamento de abas, histórico após reiniciar, privacidade de uma janela separada, suspensão, downloads e a importação com uma cópia de dados de teste. Confirme que o painel não inicia quando o botão está oculto. O aplicativo usa %LOCALAPPDATA%\AetherBrowser. Leia Guia.txt para detalhes e limitações.
 
 ## Diagnóstico da abertura
 

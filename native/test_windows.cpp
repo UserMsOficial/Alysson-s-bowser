@@ -36,7 +36,7 @@ bool runtimeTest(const fs::path& folder){
     ofstream html(site/"index.html");
     html<<R"HTML(<!doctype html><title>File test</title><body><script>
      const link=document.createElement('a');
-     link.href=URL.createObjectURL(new Blob(['Alysson transfer'],{type:'text/plain'}));
+     link.href=URL.createObjectURL(new Blob(['Aether transfer'],{type:'text/plain'}));
      link.download='ordinary.txt';document.body.append(link);link.click()
     </script></body>)HTML";html.close();
     auto host=AS(view,ICoreWebView2_3);
@@ -95,7 +95,7 @@ bool runtimeTest(const fs::path& folder){
     require(fs::equivalent(file.parent_path(),folder));
     auto data=readSmall(file,100000);
     if(stage==0){
-     require(data=="Alysson transfer");cout<<"Blob TXT download and destination OK"<<endl;
+     require(data=="Aether transfer");cout<<"Blob TXT download and destination OK"<<endl;
      ++stage;
      status(tab->v->Navigate(L"https://github.com/UserMsOficial/Alysson-s-bowser/releases/download/v1.1.0-build.10103/update.json"));
     }else{
@@ -137,12 +137,12 @@ int main(int argc,char** argv){
   auto meta=readSmall(dir/"update.json",65536),sig=readSmall(dir/"update.sig",512);
   verify(cfg,meta,sig);
   auto info=J::parse(meta);require(info.at("repo")==official&&info.at("build").get<int>()>10103);
-  auto bytes=readSmall(dir/"Alysson.exe",64*1024*1024);
+  auto bytes=readSmall(dir/"Aether.exe",64*1024*1024);
   string hash=info.at("appSha256");require(hex(digest(bytes))==hash);
   auto testDir=uniquePath(fs::temp_directory_path());require(fs::create_directory(testDir));
   ImportFolder temp{testDir};
-  auto target=testDir/"Alysson.exe";
-  fs::copy_file("Alysson.exe",target);fs::copy_file("WebView2Loader.dll",testDir/"WebView2Loader.dll");
+  auto target=testDir/"Aether.exe";
+  fs::copy_file("Aether.exe",target);fs::copy_file("WebView2Loader.dll",testDir/"WebView2Loader.dll");
   auto old=readSmall(target,64*1024*1024);require(old!=bytes);
   TempFile backup;bool caught=false;
   try{replaceApp(target,old,hash,backup);}catch(...){caught=true;}

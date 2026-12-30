@@ -12,7 +12,7 @@ bool writeJson(fs::path path,const J& data){
 }
 #include "profile.hpp"
 void registerBrowser(){
- if(priv||recovery||!fs::exists(exe.parent_path()/L"Manutencao.exe"))return;
+ if(priv||recovery||!fs::exists(exe.parent_path()/L"AetherMaintenance.exe"))return;
  auto put=[](wstring k,wstring n,wstring s){
   RegSetKeyValueW(HKEY_CURRENT_USER,k.c_str(),n.c_str(),REG_SZ,s.c_str(),DWORD((s.size()+1)*sizeof(wchar_t)));
  };
@@ -22,18 +22,14 @@ void registerBrowser(){
  put(root+L"\\DefaultIcon",L"",exe.wstring()+L",0");
  put(cap,L"ApplicationName",brand);put(cap,L"ApplicationDescription",L"Navegador da Web • Beta 1.0");
  for(auto p:{L"http",L"https"})put(cap+L"\\URLAssociations",p,L"AetherHTML");
- put(app,L"",L"Aether Browser HTML");put(app,L"URL Protocol",L"");put(app+L"\\DefaultIcon",L"",exe.wstring()+L",0");
+ put(app,L"",brand);put(app,L"FriendlyTypeName",brand);
+ put(app+L"\\Application",L"ApplicationName",brand);
+ put(app+L"\\Application",L"ApplicationIcon",exe.wstring()+L",0");
+ put(L"Software\\Classes\\Applications\\Aether.exe",L"FriendlyAppName",brand);
+ put(L"Software\\Classes\\Applications\\Aether.exe\\shell\\open\\command",L"",cmd);
+ put(app,L"URL Protocol",L"");put(app+L"\\DefaultIcon",L"",exe.wstring()+L",0");
  put(app+L"\\shell\\open\\command",L"",cmd);put(L"Software\\RegisteredApplications",L"Aether Browser",cap);
- auto key=L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AlyssonBrowser";
- wchar_t buf[2048]{};DWORD len=sizeof buf;
- if(RegGetValueW(HKEY_CURRENT_USER,key,L"InstallLocation",RRF_RT_REG_SZ,nullptr,buf,&len)==ERROR_SUCCESS&&!_wcsicmp(buf,exe.parent_path().c_str())){
-  put(key,L"DisplayName",brand);put(key,L"DisplayVersion",L"Beta 1.0");
-  for(auto fid:{FOLDERID_Desktop,FOLDERID_Programs}){
-   PWSTR dir=nullptr;if(FAILED(SHGetKnownFolderPath(fid,0,nullptr,&dir)))continue;
-   auto old=fs::path(dir)/L"Alysson's Browser.lnk",dest=fs::path(dir)/L"Aether Browser.lnk";CoTaskMemFree(dir);
-   MoveFileW(old.c_str(),dest.c_str());
-  }
- }
+ SHChangeNotify(SHCNE_ASSOCCHANGED,SHCNF_IDLIST,nullptr,nullptr);
 }
 string domain(string url){
  if(!http(url))return {};
@@ -73,7 +69,7 @@ void shield(Ptr<View> v,weak_ptr<Tab> weak){
   bool ad=(prefs.value("easylist",true)&&easy.has(host))||matchesDomain(host,adHosts)||matchesDomain(host,extraRules);
   if(!ad&&!(prefs.value("easyprivacy",true)&&privacyList.has(host))&&!matchesDomain(host,metrics)&&!uri.starts_with("https://www.facebook.com/tr/")&&!uri.starts_with("https://www.facebook.com/tr?"))return;
   Ptr<ICoreWebView2WebResourceResponse> res;
-  if(SUCCEEDED(env->CreateWebResourceResponse(nullptr,403,L"Blocked by Aether",L"Cache-Control: no-store",&res))&&SUCCEEDED(a->put_Response(res.Get()))){
+  auto context=t->context?t->context:env;if(context&&SUCCEEDED(context->CreateWebResourceResponse(nullptr,403,L"Blocked by Aether",L"Cache-Control: no-store",&res))&&SUCCEEDED(a->put_Response(res.Get()))){
    if(ad)++ads;else ++trackers;++t->blocked;SetTimer(win,15,200,nullptr);
   }
  }),&tok);

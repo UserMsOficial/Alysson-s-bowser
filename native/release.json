@@ -1,14 +1,20 @@
 {
- "build":10106,
+ "build":10107,
  "version":"Beta 1.0",
  "notes":[
-  "Pesquise nas configurações por palavras aproximadas ou sem acentos e veja os ícones dos sites nas sugestões da barra.",
-  "Escolha Google, DuckDuckGo, Bing ou Brave, use o tema claro ou siga o Windows e importe favoritos em HTML do Chrome, Edge e Firefox.",
-  "Busque abas com Ctrl+Shift+A e navegue pela lista com teclado e leitor de tela. AltGr deixou de acionar atalhos de Ctrl.",
-  "O Aether Shield inclui regras de domínio da EasyList e EasyPrivacy, contador e exceção por site na barra.",
-  "Correções no clima do Open-Meteo, no destino de Baixar novamente e na pré-conexão do perfil das abas.",
-  "Permissões por domínio abrangem subdomínios. O navegador aguarda a limpeza de cookies ao fechar e apresenta as permissões completas das extensões.",
-  "O perfil usa proteção do Windows e guarda a geração anterior. Recursos internos têm verificação de integridade e os logs têm rotação e limpeza na desinstalação.",
-  "O navegador verifica o canal ao abrir e a cada seis horas. Ao receber uma atualização verificada, selecione Atualizar e reiniciar para continuar."
+  "Aether Browser agora usa o mesmo nome na interface, nos atalhos, no instalador e nos aplicativos padrão do Windows.",
+  "O instalador acompanha o idioma do Windows. Escolha português ou inglês na instalação ou nas configurações.",
+  "Notícias e novidades reúne manchetes da BBC e notas do navegador. A linha do tempo organiza visitas locais por dia.",
+  "Abra abas com identidades Pessoal, Trabalho e Secundária. A opção Isolada cria um grupo de processos próprio.",
+  "A barra de tarefas ganhou atalhos e controles de miniatura. A galeria inclui Reading Time e Contrast.",
+  "Nova edição nativa do navegador para Windows ARM64."
+ ],
+ "notesEn":[
+  "Aether Browser now has consistent branding in Windows, shortcuts, setup and the browser interface.",
+  "Setup follows the Windows language. Choose English or Portuguese in setup or settings.",
+  "News & updates combines BBC headlines and release notes. Timeline groups local visits by day.",
+  "Use Personal, Work and Secondary identities. Isolated tabs use a dedicated browser process group.",
+  "New taskbar actions, thumbnail controls, and a gallery with Reading Time and Contrast.",
+  "A native Windows ARM64 build is now available."
  ]
 }

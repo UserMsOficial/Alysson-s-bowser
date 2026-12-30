@@ -121,7 +121,7 @@ struct Options:Opt,Opt6{
  HRESULT STDMETHODCALLTYPE put_AreBrowserExtensionsEnabled(BOOL v)override{ext=v;return S_OK;}
 };
 struct Tab{
- int id;HWND host=nullptr;Ptr<Ctrl> c;Ptr<View> v;bool retired=false,visible=false,loading=false,sleep=false,dead=false;ULONGLONG hidden=0,requested=0;string pending,site,lastVisit;int blocked=0;
+ int id;HWND host=nullptr;Ptr<Ctrl> c;Ptr<View> v;bool retired=false,visible=false,loading=false,sleep=false,dead=false;ULONGLONG hidden=0,requested=0;Ptr<ICoreWebView2Environment10> context;int space=0;string pending,site,lastVisit;int blocked=0;
  void close(){dead=true;if(c)c->Close();if(host&&host!=win)DestroyWindow(host);host=nullptr;v.Reset();c.Reset();}
 };
 using Ref=shared_ptr<Tab>;
@@ -139,7 +139,9 @@ string dump(const J& j){return j.dump(-1,' ',false,J::error_handler_t::replace);
 void send(const J& j){if(shell&&shell->v&&!closing){auto hr=shell->v->PostWebMessageAsJson(wide(dump(j)).c_str());if(FAILED(hr)||j.value("event","")=="init")checked("Mensagem para interface",hr);}}
 void toast(string text){send({{"event","toast"},{"text",text}});}
 string resource(int n){auto r=FindResource(nullptr,MAKEINTRESOURCE(n),RT_RCDATA);if(!r)return {};auto p=(char*)LockResource(LoadResource(nullptr,r));return p?string(p,SizeofResource(nullptr,r)):string();}
+#include "platform.hpp"
 #include "aether.hpp"
+#include "windows.hpp"
 void save(){
  if(recovery||!painted||priv||!saved.is_object())return;
  if(closing&&prefs.value("clearExit",false)){saved["history"]=J::array();saved["session"]=J::array();}
@@ -289,7 +291,7 @@ void addExt(bool archive){
  auto file=archive?pickArchive():pick(true);
  if(!file.empty())addExtFile(fs::path(file),archive);
 }
-void offerExtension(fs::path,shared_ptr<ImportFolder>,string);
+void offerExtension(fs::path,shared_ptr<ImportFolder>,string,bool=false);
 void addExtFile(const fs::path& file,bool archive){
  if(file.empty()||!profile||priv||closing)return;
  auto temp=make_shared<ImportFolder>();fs::path path=file;
@@ -317,7 +319,7 @@ bool duplicate(string name,string storeId){
  }
  return false;
 }
-void offerExtension(fs::path path,shared_ptr<ImportFolder> temp,string storeId){
+void offerExtension(fs::path path,shared_ptr<ImportFolder> temp,string storeId,bool builtin){
  if(!profile||priv||closing)return;
  try{
  if(fs::file_size(path/L"manifest.json")>1048576)throw runtime_error("manifest");
@@ -332,16 +334,19 @@ void offerExtension(fs::path path,shared_ptr<ImportFolder> temp,string storeId){
   }
  }
  if(duplicate(title,storeId)){toast("Esta extensão já está instalada ou em instalação. Consulte Extensões.");return;}
- string msg=storeId.empty()?"Importar como extensão local? A identidade do editor não foi verificada.":"Instalar e ativar esta extensão da Chrome Web Store?\nID verificado: "+storeId;
+ string msg=builtin?(english?"Aether Browser gallery":"Galeria do Aether Browser"):storeId.empty()?
+ (english?"WARNING • Unverified local extension. It can read, change, or transmit private page data. Only proceed if you trust its source.":"ATENÇÃO • Extensão local sem verificação. Ela pode ler, modificar ou transmitir dados privados das páginas. Continue somente se confiar na origem."):
+ (english?"Chrome Web Store • Verified ID: ":"Chrome Web Store • ID verificado: ")+storeId;
+ if(!builtin&&storeId.empty()&&MessageBoxW(win,wide(msg).c_str(),brand,MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)!=IDYES)return;
  msg+="\n\n"+title.substr(0,120);
  for(auto k:{"permissions","optional_permissions","host_permissions","optional_host_permissions","content_scripts","externally_connectable","web_accessible_resources","oauth2"})
   if(j.contains(k))msg+="\n\n"+string(k)+"\n"+j[k].dump(1,' ',true);
  auto details=wide(msg);
  for(size_t offset=0;offset<details.size();offset+=750){
-  auto page=details.substr(offset,750)+L"\n\nRevisar permissões • "+to_wstring(offset/750+1)+L"/"+to_wstring((details.size()+749)/750);
+  auto page=details.substr(offset,750)+(english?L"\n\nReview permissions • ":L"\n\nRevisar permissões • ")+to_wstring(offset/750+1)+L"/"+to_wstring((details.size()+749)/750);
   if(MessageBox(win,page.c_str(),brand,MB_OKCANCEL|MB_DEFBUTTON2|MB_ICONINFORMATION)!=IDOK)return;
  }
- if(MessageBox(win,L"A extensão poderá ler e alterar páginas. Instalar e ativar agora?",brand,MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING)!=IDYES)return;
+ if(MessageBox(win,english?L"This extension may read and modify pages. Install and enable?":L"A extensão poderá ler e alterar páginas. Instalar e ativar agora?",brand,MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING)!=IDYES)return;
  // WebView2 loads unpacked files in place; keep the files for the lifetime of
  // the installed extension. A failure/cancel before installation removes them.
  if(duplicate(title,storeId)){toast("Extensão já instalada.");return;}
@@ -408,12 +413,21 @@ struct PopupRequest{
  string url;
  ~PopupRequest(){if(wait)wait->Complete();}
 };
-void create(int id,string url="",shared_ptr<PopupRequest> popup={});
+using Context=Ptr<ICoreWebView2Environment10>;
+decltype(&CreateCoreWebView2EnvironmentWithOptions) startContext=nullptr;
+void create(int id,string url="",shared_ptr<PopupRequest> popup={},int space=0,Context parent={});
 void initWeb(Ref t){
  auto v=t->v;EventRegistrationToken token{};weak_ptr<Tab> weak=t;
  Ptr<ICoreWebView2Settings> st;v->get_Settings(&st);st->put_IsWebMessageEnabled(FALSE);
  if(auto s=AS(st,ICoreWebView2Settings3))s->put_AreBrowserAcceleratorKeysEnabled(TRUE);
- if(t->id>=0&&!profile){if(auto a=AS(v,ICoreWebView2_13)){Ptr<ICoreWebView2Profile> p;a->get_Profile(&p);profile=AS(p,ICoreWebView2Profile7);privacy();extensions();}}
+ if(t->space==0&&t->id>=0&&!profile){if(auto a=AS(v,ICoreWebView2_13)){Ptr<ICoreWebView2Profile> p;a->get_Profile(&p);profile=AS(p,ICoreWebView2Profile7);privacy();extensions();}}
+ if(t->space!=0){
+  if(auto api=AS(v,ICoreWebView2_13)){Ptr<ICoreWebView2Profile> p;api->get_Profile(&p);
+   if(auto settings=AS(p,ICoreWebView2Profile7)){
+    settings->put_IsPasswordAutosaveEnabled(FALSE);settings->put_IsGeneralAutofillEnabled(FALSE);
+    settings->put_PreferredTrackingPreventionLevel(prefs.value("strict",false)?COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_STRICT:COREWEBVIEW2_TRACKING_PREVENTION_LEVEL_BALANCED);
+   }}
+ }
  if(auto api=AS(v,ICoreWebView2_15))api->add_FaviconChanged(CB(FaviconChangedEventHandler,[weak](View*,IUnknown*){if(auto tab=weak.lock())fetchIcon(tab);}),&token);
  if(auto security=AS(st,ICoreWebView2Settings8))security->put_IsReputationCheckingRequired(TRUE);
  shield(v,weak);if(prefs.value("limit",0))throttle(t);
@@ -462,7 +476,7 @@ void initWeb(Ref t){
   defer([weak,request]{
    auto tab=weak.lock();if(closing||!tab||tab->dead||tab->retired)return;
    static int nextPopup=1000000000;
-   create(++nextPopup,"",request);
+   create(++nextPopup,"",request,tab->space,tab->context);
   });
  }),&token);
  v->add_WindowCloseRequested(CB(WindowCloseRequestedEventHandler,[weak](View*,IUnknown*){if(auto t=weak.lock();t&&!t->retired)send({{"event","close"},{"id",t->id}});}),&token);
@@ -527,8 +541,8 @@ void initShell(){
  if(!checked("Navegar para interface",v->Navigate(wide(internalUrl).c_str())))failed("Navigate");
 }
 bool listRequested=false;
-void create(int id,string url,shared_ptr<PopupRequest> popup){
- if(id>0&&!popup&&!recovery&&tabs.count(0)){
+void create(int id,string url,shared_ptr<PopupRequest> popup,int space,Context parent){
+ if(!space&&id>0&&!popup&&!recovery&&tabs.count(0)){
   auto t=tabs.at(0);tabs.erase(0);KillTimer(win,9);
   t->id=id;t->pending=url;t->requested=GetTickCount64();tabs[id]=t;
   if(t->v){
@@ -542,11 +556,17 @@ void create(int id,string url,shared_ptr<PopupRequest> popup){
  bool ui=id==-2;
  if(ui){shell=t;t->host=win;}
  else{tabs[id]=t;t->host=CreateWindowEx(0,L"STATIC",L"",WS_CHILD|WS_CLIPSIBLINGS|WS_CLIPCHILDREN,0,0,1,1,win,nullptr,GetModuleHandle(nullptr),nullptr);}
+ t->space=space;
+ auto attach=[t,ui,popup,id](Context current){
+ if(t->dead)return;
+ if(!current){send({{"event","crash"},{"id",t->id}});return;}
+ t->context=current;
  Ptr<ICoreWebView2ControllerOptions> opt;
- auto optResult=env->CreateCoreWebView2ControllerOptions(&opt);if(!checked("Opcoes controlador id="+to_string(id),optResult)||!opt){failed("Opcoes controlador");return;}
- opt->put_ProfileName(ui?L"Interface":id==-1?L"Assistant":priv?L"Private":L"Alysson");
- if((priv||recovery)&&FAILED(opt->put_IsInPrivateModeEnabled(TRUE))){failed("Modo privado");return;}
- auto hr=env->CreateCoreWebView2ControllerWithOptions(t->host,opt.Get(),CB(CreateCoreWebView2ControllerCompletedHandler,[t,ui,popup](HRESULT hr,Ctrl*c){
+ auto optResult=current->CreateCoreWebView2ControllerOptions(&opt);if(!checked("Opcoes controlador id="+to_string(id),optResult)||!opt){failed("Opcoes controlador");return;}
+  const wchar_t* profiles[]={defaultProfile(),L"Personal",L"Work",L"Secondary",L"Isolated"};
+ if(FAILED(opt->put_ProfileName(ui?L"Interface":t->id==-1?L"Assistant":priv?L"Private":profiles[t->space]))){failed("Perfil indisponível");return;}
+ if((priv||recovery||t->space==4)&&FAILED(opt->put_IsInPrivateModeEnabled(TRUE))){failed("Modo privado");return;}
+ auto hr=current->CreateCoreWebView2ControllerWithOptions(t->host,opt.Get(),CB(CreateCoreWebView2ControllerCompletedHandler,[t,ui,popup](HRESULT hr,Ctrl*c){
   if(t->dead){if(c)c->Close();return;}
   if(!checked("Controlador criado id="+to_string(t->id),hr)||!c){failed("Controlador");return;}
   t->c=c;if(!checked("Obter WebView2",c->get_CoreWebView2(&t->v))||!t->v){failed("CoreWebView2");return;}keyboard(t);
@@ -555,7 +575,7 @@ void create(int id,string url,shared_ptr<PopupRequest> popup){
   if(popup){
    auto result=popup->args->put_NewWindow(t->v.Get());
    if(FAILED(result)){checked("Abertura de nova aba",result);t->close();tabs.erase(t->id);toast("Não foi possível abrir a nova aba.");return;}
-   send({{"event","popup"},{"id",t->id},{"url",http(popup->url)?popup->url:""}});
+   send({{"event","popup"},{"space",t->space},{"id",t->id},{"url",http(popup->url)?popup->url:""}});
    popup->wait->Complete();popup->wait.Reset();
   }
   if(recovery){painted=true;KillTimer(win,4);trace("Modo de recuperacao pronto");}
@@ -565,6 +585,17 @@ void create(int id,string url,shared_ptr<PopupRequest> popup){
   if(listRequested&&profile){extensions();listRequested=false;}
  }));
  if(!checked("Solicitar controlador",hr))failed("Criar aba");
+ };
+ if(parent){attach(parent);return;}
+ if(space!=4){attach(env);return;}
+ // Dedicated user-data folder and browser process group. Never fall back to the primary profile.
+ if(!startContext){attach({});return;}
+ auto dir=base/L"Isolated"/(to_wstring(GetCurrentProcessId())+L"-"+to_wstring(GetTickCount64())+L"-"+to_wstring(id));
+ auto options=new Options;options->ext=false;options->Language=english?L"en-US":L"pt-BR";
+ auto hr=startContext(nullptr,dir.c_str(),options,CB(CreateCoreWebView2EnvironmentCompletedHandler,[attach](HRESULT result,Env* e){
+  attach(AS(e,ICoreWebView2Environment10));
+ }));
+ options->Release();if(FAILED(hr))attach({});
 }
 int checkRuntime(){
  wchar_t path[MAX_PATH]{};GetModuleFileName(nullptr,path,MAX_PATH);
@@ -593,6 +624,9 @@ void importPrevious(){
 }
 
 #include "update.hpp"
+#include "migration.hpp"
+#include "catalog.hpp"
+#include "news.hpp"
 #include "store.hpp"
 #include "extension_updates.hpp"
 void command(J m){
@@ -602,6 +636,8 @@ void command(J m){
  if(locked&&cmd!="applyUpdate"&&cmd!="exit"&&cmd!="log"&&cmd!="checkUpdate"&&cmd!="save"&&cmd!="cancelForUpdate")return;
  if(cmd=="cancelForUpdate"){for(auto&j:jobs){BOOL can=0;State s{};j.op->get_CanResume(&can);j.op->get_State(&s);if(can||s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS)j.op->Cancel();}return;}
  if(cmd=="forget"){forgetHistory=true;return;}
+ if(cmd=="news"){getNews();return;}
+ if(cmd=="builtin"&&!priv){catalogInstall(m.value("index",-1));return;}
  if(cmd=="background"){background::control(m);return;}
  if(cmd=="tasks"){tasks();return;}
  if(cmd=="defaults"||cmd=="dns"){ShellExecute(win,L"open",cmd=="dns"?L"ms-settings:network-status":L"ms-settings:defaultapps",nullptr,nullptr,SW_SHOW);return;}
@@ -621,15 +657,15 @@ void command(J m){
  if(cmd=="import"){importPrevious();return;}
  if(cmd=="log"){openLog();return;}
  if(cmd=="jsError"){trace("Erro JS linha="+to_string(m.value("line",0))+" coluna="+to_string(m.value("col",0))+" tipo="+to_string(m.value("kind",0)));return;}
- if(cmd=="painted"){if(!painted){painted=true;KillTimer(win,4);updates::ready();trace("OK: interface renderizada "+to_string(m.value("width",0))+"x"+to_string(m.value("height",0)));}return;}
+ if(cmd=="painted"){if(!painted){painted=true;KillTimer(win,4);updates::ready();if(startAction)shellAction(startAction);trace("OK: interface renderizada "+to_string(m.value("width",0))+"x"+to_string(m.value("height",0)));}return;}
  if(cmd=="ready"){
   trace("JS pronto. Enviando configuracao");
   J out=saved;if(priv){out=J::object();out["prefs"]=prefs;}
-  send({{"event","init"},{"data",out},{"priv",priv},{"recovered",recovered},{"unclean",unclean},{"incoming",incoming}});wallpaper();
+  send({{"event","init"},{"data",out},{"priv",priv},{"english",english},{"osEnglish",PRIMARYLANGID(GetUserDefaultUILanguage())!=LANG_PORTUGUESE},{"arch",architecture},{"recovered",recovered},{"unclean",unclean},{"incoming",incoming}});wallpaper();
  }else if(cmd=="save"&&!priv&&m["data"].is_object()){
   auto fmt=saved.value("format","png");saved=m["data"];saved["format"]=fmt;SetTimer(win,2,700,nullptr);
  }else if(cmd=="settings"){
-  int oldZoom=prefs.value("zoom",100);auto rate=prefs.value("limit",0);prefs=m.at("prefs");if(rate!=prefs.value("limit",0))for(auto&[i,a]:tabs)throttle(a);rules();privacy();
+  int oldZoom=prefs.value("zoom",100);auto rate=prefs.value("limit",0);prefs=m.at("prefs");bool previousLang=english;setLocale();if(previousLang!=english)jumpList();if(rate!=prefs.value("limit",0))for(auto&[i,a]:tabs)throttle(a);rules();privacy();
   reportBlocked();
   if(oldZoom!=prefs.value("zoom",100))
   for(auto&[k,a]:tabs)if(a->c&&k>=0)a->c->put_ZoomFactor(prefs.value("zoom",100)/100.);
@@ -637,7 +673,12 @@ void command(J m){
   splitId=m.value("split",0);leftPx=clamp(m.value("left",0),0,500);active=m.at("active");topPx=m.at("top");sidePx=m.at("side");resize();
  }else if(cmd=="focus")shell->c->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
  else if(cmd=="go"&&id>0&&http(u)){
-  if(!t)create(id,u);
+  int space=priv?0:clamp(m.value("space",0),0,4);
+  if(t&&space!=t->space){
+   if(pendingDownload(t)){toast(english?"Finish the active download first.":"Conclua o download antes de mudar a identidade.");return;}
+   purgeSite(t);t->close();tabs.erase(id);t.reset();
+  }
+  if(!t)create(id,u,{},space);
   else if(t->v){t->requested=GetTickCount64();t->v->Navigate(wide(u).c_str());t->c->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);}
   else t->pending=u;
  }else if(cmd=="chat"){
@@ -724,6 +765,8 @@ void eco(){
  }
 }
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
+ if(msg==toolbarMessage){thumbnails();return 0;}
+ if(msg==taskMessage){shellAction(int(w));return 0;}
  switch(msg){
  case WM_COPYDATA:{
   auto d=reinterpret_cast<COPYDATASTRUCT*>(l);
@@ -732,7 +775,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
   if(painted)send({{"event","popup"},{"url",url}});else incoming=url;return TRUE;
  }
  case WM_APP+21:help();return 0;
- case WM_COMMAND:if(recovery){if(LOWORD(w)==703)openLog();if(LOWORD(w)==702)simpleGo();if(LOWORD(w)==701&&tabs.count(1)&&tabs[1]->v)tabs[1]->v->GoBack();}break;
+ case WM_COMMAND:if(HIWORD(w)==THBN_CLICKED){shellAction(LOWORD(w)-799);return 0;}if(recovery){if(LOWORD(w)==703)openLog();if(LOWORD(w)==702)simpleGo();if(LOWORD(w)==701&&tabs.count(1)&&tabs[1]->v)tabs[1]->v->GoBack();}break;
  case WM_APP:{unique_ptr<function<void()>> f((function<void()>*)l);try{(*f)();}catch(...){trace("Falha ao tratar comando interno");toast("Não foi possível completar esta ação.");}return 0;}
  case WM_GETMINMAXINFO:((MINMAXINFO*)l)->ptMinTrackSize={740,500};return 0;
  case WM_SIZE:if(recovery)simpleLayout();else if(shell)resize();return 0;
@@ -747,7 +790,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
   if(pendingPurge){SetTimer(win,16,10000,nullptr);return 0;}
   drained=true;}
   if(!drained)return 0;
-  trace("Encerrando janela");closing=true;background::manager.Reset();save();persistTransfers();if(!priv&&!recovery&&painted)DeleteFileW((base/L"session.open").c_str());for(auto&[id,t]:tabs)t->close();tabs.clear();for(auto&j:jobs)if(j.owner&&!j.owner->dead)j.owner->close();if(shell)shell->close();jobs.clear();exts.clear();profile.Reset();env.Reset();DestroyWindow(h);return 0;
+  trace("Encerrando janela");closing=true;taskbar.Reset();background::manager.Reset();save();persistTransfers();if(!priv&&!recovery&&painted)DeleteFileW((base/L"session.open").c_str());for(auto&[id,t]:tabs)t->close();tabs.clear();for(auto&j:jobs)if(j.owner&&!j.owner->dead)j.owner->close();if(shell)shell->close();jobs.clear();exts.clear();profile.Reset();env.Reset();DestroyWindow(h);return 0;
  }
  case WM_DESTROY:PostQuitMessage(0);return 0;
  }
@@ -759,25 +802,26 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arg,int){
  recovery=wstring(arg)==L"--recovery";priv=wstring(arg)==L"--private";
  int argc=0;auto argv=CommandLineToArgvW(GetCommandLineW(),&argc);
  if(argv&&argc==2&&http(utf(argv[1]))&&wcslen(argv[1])<8192)incoming=utf(argv[1]);if(argv)LocalFree(argv);
- HANDLE lock=CreateMutex(nullptr,FALSE,recovery?L"Local\\AlyssonRecoveryWin":priv?L"Local\\AlyssonPrivateWin":L"Local\\AlyssonMainWin");
- if(GetLastError()==ERROR_ALREADY_EXISTS){auto h=FindWindow(recovery?L"AlyssonRecovery":priv?L"AlyssonPrivate":L"AlyssonMain",nullptr);if(h){if(!incoming.empty()){COPYDATASTRUCT d{0xAE10,(DWORD)incoming.size(),incoming.data()};SendMessageTimeoutW(h,WM_COPYDATA,0,(LPARAM)&d,SMTO_ABORTIFHUNG,3000,nullptr);}if(IsIconic(h))ShowWindow(h,SW_RESTORE);SetForegroundWindow(h);}return 0;}
- HRESULT oleResult=OleInitialize(nullptr);SetCurrentProcessExplicitAppUserModelID(L"Aether.Browser");
+ startAction=wstring(arg)==L"--news"?3:wstring(arg)==L"--timeline"?4:wstring(arg)==L"--newtab"?1:0;
+ HANDLE lock=CreateMutex(nullptr,FALSE,recovery?L"Local\\AetherRecoveryWin":priv?L"Local\\AetherPrivateWin":L"Local\\AetherMainWin");
+ if(GetLastError()==ERROR_ALREADY_EXISTS){auto h=FindWindow(recovery?L"AetherRecovery":priv?L"AetherPrivate":L"AetherMain",nullptr);if(h){if(startAction)PostMessage(h,taskMessage,startAction,0);if(!incoming.empty()){COPYDATASTRUCT d{0xAE10,(DWORD)incoming.size(),incoming.data()};SendMessageTimeoutW(h,WM_COPYDATA,0,(LPARAM)&d,SMTO_ABORTIFHUNG,3000,nullptr);}if(IsIconic(h))ShowWindow(h,SW_RESTORE);SetForegroundWindow(h);}return 0;}
+ HRESULT oleResult=OleInitialize(nullptr);SetCurrentProcessExplicitAppUserModelID(appId);
  PWSTR folder=nullptr;if(FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData,0,nullptr,&folder)))return 1;
- base=fs::path(folder)/L"AlyssonBrowser";CoTaskMemFree(folder);
+ base=dataRoot(folder);CoTaskMemFree(folder);
  error_code ec;fs::create_directories(base,ec);if(ec){error(L"Não foi possível abrir a pasta do perfil.");return 1;}
- startLog();updates::init();if((priv||recovery)&&updates::knownUpdate()){MessageBoxW(nullptr,L"Abra a janela principal para concluir a atualização.",brand,MB_OK);return 0;}checked("Inicializar COM",oleResult);if(FAILED(oleResult)){openLog();return 1;}
+ startLog();updates::init();if(!priv&&!recovery&&migrateInstall())return 0;if((priv||recovery)&&updates::knownUpdate()){MessageBoxW(nullptr,L"Abra a janela principal para concluir a atualização.",brand,MB_OK);return 0;}checked("Inicializar COM",oleResult);if(FAILED(oleResult)){openLog();return 1;}
  if(!recovery){restoreProfile();loadTransfers();registerBrowser();ifstream f(base/L"extensions.json");auto j=J::parse(f,nullptr,false);if(j.is_object())identities=move(j);}
  if(saved.contains("prefs")&&saved["prefs"].is_object())prefs=saved["prefs"];
- try{store::applyPending();}catch(...){trace("Atualização de extensões indisponível.");}rules();WNDCLASS wc{};wc.hInstance=instance;wc.lpfnWndProc=proc;wc.lpszClassName=recovery?L"AlyssonRecovery":priv?L"AlyssonPrivate":L"AlyssonMain";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=LoadIcon(instance,MAKEINTRESOURCE(1));wc.hbrBackground=CreateSolidBrush(RGB(17,20,29));RegisterClass(&wc);
- win=CreateWindow(wc.lpszClassName,recovery?L"Aether Browser • Recuperação privada • F8 abre o log":priv?L"Aether Browser   •   Privado":brand,WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,0,1220,810,0,0,instance,0);
- background::load();BOOL dark=TRUE;DwmSetWindowAttribute(win,20,&dark,sizeof(dark));ShowWindow(win,SW_SHOWMAXIMIZED);if(recovery)simpleUI();SetTimer(win,4,15000,nullptr);trace("Janela criada");
+ setLocale();try{store::applyPending();}catch(...){trace("Atualização de extensões indisponível.");}rules();WNDCLASS wc{};wc.hInstance=instance;wc.lpfnWndProc=proc;wc.lpszClassName=recovery?L"AetherRecovery":priv?L"AetherPrivate":L"AetherMain";wc.hCursor=LoadCursor(nullptr,IDC_ARROW);wc.hIcon=LoadIcon(instance,MAKEINTRESOURCE(1));wc.hbrBackground=CreateSolidBrush(RGB(17,20,29));RegisterClass(&wc);
+ win=CreateWindow(wc.lpszClassName,recovery?L"Aether Browser • Recuperação privada • F8 abre o log":priv?(english?L"Aether Browser   •   Private":L"Aether Browser   •   Privado"):brand,WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,0,1220,810,0,0,instance,0);
+ jumpList();background::load();BOOL dark=TRUE;DwmSetWindowAttribute(win,20,&dark,sizeof(dark));ShowWindow(win,SW_SHOWMAXIMIZED);if(recovery)simpleUI();SetTimer(win,4,15000,nullptr);trace("Janela criada");
  wchar_t path[MAX_PATH];GetModuleFileName(nullptr,path,MAX_PATH);
  auto dll=LoadLibraryEx((fs::path(path).parent_path()/L"WebView2Loader.dll").c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
  auto start=(decltype(&CreateCoreWebView2EnvironmentWithOptions))GetProcAddress(dll,"CreateCoreWebView2EnvironmentWithOptions");
- if(!start){error(L"WebView2Loader.dll ausente. Reinstale o navegador.");return 1;}
+ startContext=start;if(!start){error(L"WebView2Loader.dll ausente. Reinstale o navegador.");return 1;}
  auto version=(decltype(&GetAvailableCoreWebView2BrowserVersionString))GetProcAddress(dll,"GetAvailableCoreWebView2BrowserVersionString");
  LPWSTR ver=nullptr;if(version&&SUCCEEDED(version(nullptr,&ver)))trace("Runtime WebView2 "+take(ver));
- auto opts=new Options;if(recovery){opts->ext=false;opts->AdditionalBrowserArguments=L"--disable-gpu";}
+ auto opts=new Options;opts->Language=english?L"en-US":L"pt-BR";if(recovery){opts->ext=false;opts->AdditionalBrowserArguments=L"--disable-gpu";}
  auto hr=start(nullptr,(base/(recovery?L"RecoveryData":L"WebData")).c_str(),opts,CB(CreateCoreWebView2EnvironmentCompletedHandler,[](HRESULT hr,Env*e){
   checked("Ambiente WebView2 criado",hr);env=AS(e,ICoreWebView2Environment10);if(!env){failed("Ambiente WebView2 indisponivel");return;}create(recovery?1:-2);
  }));opts->Release();

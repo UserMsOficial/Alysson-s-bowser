@@ -43,3 +43,13 @@ textarea{width:100%;background:var(--panel);border:1px solid var(--stroke);borde
 #gateNotes li{margin:8px 0}
 #gate .row{flex-wrap:wrap}
 #gateStatus{color:var(--fg);font-weight:600}
+#identity{display:flex;gap:4px;align-items:center;font:600 12px 'Segoe UI';padding:6px}
+.magazine h2{font-size:32px;margin-bottom:4px}
+.newsBar{display:flex;gap:10px;margin:24px 0 20px;flex-wrap:wrap}
+.feed{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+.headline{display:flex;flex-direction:column;gap:12px;background:var(--panel);border:1px solid var(--stroke);border-radius:16px;text-align:left;white-space:normal;padding:22px;font-size:16px;line-height:1.48}
+.headline:first-child{grid-column:1/-1;font-size:24px;min-height:150px;justify-content:center;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 13%,var(--panel)),var(--panel))}
+.headline:hover{border-color:var(--accent);color:var(--fg)}
+.headline small{letter-spacing:1.6px;font-size:11px;font-weight:600;color:var(--muted)}
+.historyEvent{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;text-align:left;padding:12px;border-left:2px solid var(--accent);border-radius:0}
+.gallery{margin:20px 0}
