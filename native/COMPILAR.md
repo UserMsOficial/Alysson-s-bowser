@@ -18,9 +18,13 @@ A tela principal é atendida em memória pelo WebResourceRequested do controle d
 
 Para simular a comunicação do host, execute node native/diagnostico.cjs com CHROME apontando para Chromium e Playwright disponível. A suíte cobre os cenários normal, privado, restauração, sessão malformada e mensagem de inicialização ausente. Verifique também em Windows a abertura de logs.txt com F8 e o atalho de recuperação. O teste de Chromium não executa os callbacks COM.
 
-O script baixa EasyList e EasyPrivacy antes de chamar pack.cjs. O empacotamento gera no diretório build as tabelas de domínio e o SHA-256 dos recursos. Os números de filtros podem variar com a publicação das listas. A verificação interna detecta corrupção acidental. A autenticidade da atualização depende do manifesto assinado.
+O script baixa EasyList, EasyList Portuguese e EasyPrivacy antes de chamar pack.cjs. O empacotamento gera no diretório build os dados de filtros e o SHA-256 dos recursos. Os números de filtros podem variar com a publicação das listas. A verificação interna detecta corrupção acidental. A autenticidade da atualização depende do manifesto assinado.
 Para testes da interface, a partir da raiz execute node native/test_release.cjs e node native/test_beta.cjs com Playwright disponível e CHROME apontando para o Chromium. O segundo usa dados simulados para a previsão e para uma oferta futura de atualização. O validador de Windows usa o WebView2 e perfis descartáveis para cookies, extensão, transferências, DPAPI e substituição do aplicativo.
 
 ## Windows ARM64
 
 Após bash native/compilar.sh, execute bash native/arm.sh na raiz do projeto. O segundo passo reutiliza os recursos e o SDK, seleciona WebView2Loader.dll ARM64 e usa LLVM-MinGW com a verificação de integridade de native/arm-toolchain.sh. Requer tar e xz. Confira com file build/Aether_ARM64.exe. O instalador NSIS é um bootstrapper x86 que instala o aplicativo ARM64 nativo. Teste em Windows on Arm antes de distribuir.
+
+## Shield e instalador
+
+O empacotamento também inclui EasyList Portuguese. Os arquivos de dados usam LF e têm o aviso de licença em LICENSES.txt. O índice é construído no navegador. Execute build/filters na raiz e node native/test_110.cjs após gerar os recursos. O teste de YouTube usa HTML de teste local, sem anúncios reais ou credenciais. O instalador inclui um assistente Win32 x86 compilado com o LLVM-MinGW verificado de native/arm-toolchain.sh, inclusive na distribuição x64. O executável do navegador permanece nativo da plataforma escolhida.

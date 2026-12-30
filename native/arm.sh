@@ -10,4 +10,5 @@ $cc-clang -Os -c native/miniz/miniz.c -o build/arm64/mz.o
 $cc-clang++ -std=c++20 -Wno-unqualified-std-cast-call -Os -DNDEBUG -Ibuild -c native/main.cpp -o build/arm64/main.o
 (cd native; $cc-windres app.rc -O coff -o ../build/arm64/app.o)
 $cc-clang++ -municode -mwindows -static -s build/arm64/{main,mz,app}.o -o build/Aether_ARM64.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
+test -f build/Wizard.exe || bash native/wizard.sh
 makensis -DARM_BUILD native/installer.nsi

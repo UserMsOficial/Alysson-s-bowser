@@ -12,6 +12,9 @@ cp -r /usr/include/nlohmann build/
 for list in easylist easyprivacy; do
   curl --fail --retry 3 --location --proto "=https" --max-filesize 12000000 "https://easylist.to/easylist/$list.txt" -o "build/$list"
 done
+curl -fsSL --retry 3 --proto '=https' --max-filesize 10000000 https://easylist-downloads.adblockplus.org/easylistportuguese.txt -o build/portuguese
+g++ -std=c++20 -O2 native/test_filters.cpp -o build/filters && build/filters
+bash native/wizard.sh
 CXX=x86_64-w64-mingw32-g++-posix
 x86_64-w64-mingw32-gcc-posix -Os -c native/miniz/miniz.c -o build/mz.o
 $CXX -std=c++20 -Os -DNDEBUG -Ibuild -c native/main.cpp -o build/main.o

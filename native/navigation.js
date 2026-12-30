@@ -102,14 +102,18 @@ function shieldMenu(){
  if(panel==='shield')return select(selected);
  if(!h)return;
  r.replaceChildren();panel='shield';r.hidden=false;
- let name=document.createElement('strong');name.textContent='Aether Shield · '+h+' · '+(t.blocked||0)+' bloqueios';r.append(name);
+ let name=document.createElement('strong');name.className='grow clip';name.textContent='Aether Shield · '+h;r.append(name);
+ let count=document.createElement('span');count.id='shieldCount';count.textContent=(t.blocked||0)+L(' bloqueios',' blocked');r.append(count);
  let b=document.createElement('button');b.textContent=!prefs.shield?'Ativar proteção global':exception?'Reativar em '+exception:'Desativar neste site';
  b.onclick=()=>{
   if(!prefs.shield)configure('shield',true);
   else{let domains=String(prefs.allow||'').trim().toLowerCase().split(/\s+/).filter(Boolean);configure('allow',exception?domains.filter(d=>d!==exception).join('\n'):[...domains,h].join('\n'))}
   select(t.id);showShield();act('reload')
  };r.append(b);
- let close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>select(selected);r.append(close);layout()
+ let close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>select(selected);r.append(close)
+ let domains=document.createElement('div');domains.id='shieldBreakdown';r.append(domains);shieldBreakdown(t)
+ if(!priv&&t.space!==4){let report=document.createElement('button');report.textContent=L('Este site não funcionou','This site did not work');report.onclick=()=>shieldReport(t);r.append(report)}
+ layout()
 }
 function updateGate(m){
  let d=$('#gate');if(!m.required){if(d.open)d.close();return}

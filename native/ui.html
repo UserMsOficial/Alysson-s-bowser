@@ -77,6 +77,7 @@ function go(s){
  try{let a=new URL(/^https?:/i.test(s)?s:(/^(localhost|127\.|\[::1\])/.test(s)?'http://':'https://')+s);if(a.username||a.password||!['https:','http:'].includes(a.protocol))throw 0;url=a.href}catch{return toast('Confira o endereço.')}}
  else if(/^[a-z]+:\/\//i.test(s)||/^(javascript|data|file|about):/i.test(s))return toast('Use endereços HTTP ou HTTPS.');
  else url=searchUrl(s.replace(/^\?/,''));
+ if(prefs.shield&&!exceptionFor(hostOf(url)))url=cleanLink(url,prefs.cleanLinks,prefs.httpsFirst);
  addr.blur();let t=cur();let target=t.space===4?4:(assigned(url)||t.space||0);if((t.live||t.prior)&&target!==(t.space||0))return add(url,'web',true,target);Object.assign(t,{space:target,prior:null,type:'web',title:'',icon:'',url,live:true});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url,space:t.space});persistLater()
 }
 addr.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go(addr.value);if(e.key==='Escape'){addr.blur();tabstrip()}};addr.onfocus=()=>addr.select();
@@ -176,14 +177,7 @@ function settings(){
  <div class="line"><div>${names.performance}<div class="sub">${L('RAM, rede e suspensão de abas','RAM, network and tab suspension')}</div></div><button onclick="page('performance')">${L('Abrir painel','Open panel')} ↗</button></div>
  <div class="line">Navegador padrão <button onclick="post('defaults')">Escolher no Windows</button></div>
  ${check('connect','Antecipar conexões','Abre conexões externas com até dois domínios HTTPS do histórico no perfil das abas.')}
- <h3>Aether Shield</h3>
- ${check('shield','Bloquear anúncios e rastreadores','Filtra requisições de terceiros por domínio. Recarregue o site após alterar.')}
- ${check('easylist','EasyList','Filtros de domínio para anúncios de terceiros.')}
- ${check('easyprivacy','EasyPrivacy','Filtros de domínio para rastreamento de terceiros.')}
- <div id="stats"  class="sub"></div>
- <details><summary>Filtros e exceções</summary>
- <p>Domínios adicionais a bloquear, um por linha</p><textarea onchange="configure('filters',this.value)">${esc(prefs.filters)}</textarea>
- <p>Desativar o bloqueador nestes sites</p><textarea onchange="configure('allow',this.value)">${esc(prefs.allow)}</textarea></details>
+ ${shieldOptions(check)}
  <details><summary>Permissões e cookies por site</summary><div class="line"><input id="domain" placeholder="exemplo.com" list="domains"><datalist id="domains">${Object.keys(prefs.sites||{}).map(h=>'<option value="'+esc(h)+'">').join('')}</datalist><button onclick="siteEdit()">Editar domínio</button></div><div id="siteOptions"></div><small>Para permissões anteriores, redefina as permissões abaixo.</small></details>
  <div class="line">DNS seguro do sistema <button onclick="post('dns')">Abrir rede do Windows</button></div>
  ${priv?'':check('passwords','Oferecer salvamento de senhas','O WebView2 gerencia as credenciais. Desativar mantém as senhas existentes.')}
@@ -214,7 +208,7 @@ function settings(){
  ${priv?'':`<div class="line">Sobre o navegador <button onclick="page('about')">Versão e atualizações</button></div>`}
  <h3>Assistente</h3>${check('assistant','Mostrar botão do ChatGPT','Abre o serviço em um painel separado, sob demanda.')}</div>
  </section>`
- renderRules();translateUI();post('counters')
+ renderRules();translateUI();post('counters');post('lists')
 }
 function quick(type){
  if(priv&&type==='history')return toast('O histórico está desativado.');
@@ -260,7 +254,7 @@ onkeydown=e=>{if(e.ctrlKey&&!e.altKey&&e.shiftKey&&e.keyCode===65){e.preventDefa
 bridge.addEventListener('message',({data:m})=>{
  shellEvent(m);extraEvent(m);if(m.event==='init'){
  priv=m.priv;let d=m.data;englishUI=!!m.english;osEnglish=!!m.osEnglish;platform=m.arch==='ARM64'?'ARM64':'x64';setLanguage();icons.clear();if(!priv&&Array.isArray(d.icons))for(let item of d.icons.slice(-250))if(Array.isArray(item)&&typeof item[0]==='string'&&typeof item[1]==='string'&&item[1].length<8000&&/^[A-Za-z0-9+/]+=*$/.test(item[1]))icons.set(...item.slice(0,2));
- prefs={engine:'Google',easylist:true,easyprivacy:true,gradient:true,shield:true,game:true,battery:true,clock:true,notify:true,queue:3,limit:0,accent:'#6fe4d1',theme:'Noite',motion:true,askDownload:true,warm:true,restore:false,eco:true,minutes:5,zoom:100,strict:false,assistant:false,...d.prefs};
+ prefs={portuguese:true,rtc:true,autoLists:true,cleanLinks:true,httpsFirst:true,engine:'Google',easylist:true,easyprivacy:true,gradient:true,shield:true,game:true,battery:true,clock:true,notify:true,queue:3,limit:0,accent:'#6fe4d1',theme:'Noite',motion:true,askDownload:true,warm:true,restore:false,eco:true,minutes:5,zoom:100,strict:false,assistant:false,...d.prefs};
  stars=Array.isArray(d.stars)?d.stars.filter(v=>v&&validLink(v.url)):[];historyRows=Array.isArray(d.history)?d.history.filter(v=>v&&validLink(v.url)):[];d.session=Array.isArray(d.session)?d.session.filter(u=>typeof u==='string'&&/^https?:/i.test(u)):[];theme();
  if(!priv&&d.session.length&&(prefs.restore||m.unclean||d.workspace?.some(w=>w?.pin))){
  d.session.forEach((u,i)=>{let w=d.workspace?.[i]||{};if(w.pin||prefs.restore||m.unclean)Object.assign(add(u,'web',false),{space:[1,2,3].includes(w.space)?w.space:assigned(u),pin:!!w.pin,group:String(w.group||''),color:w.color})})}

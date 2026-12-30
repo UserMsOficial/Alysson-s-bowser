@@ -113,7 +113,7 @@ struct Options:Opt,Opt6{
  ULONG STDMETHODCALLTYPE AddRef()override{return InterlockedIncrement(&n);}
  ULONG STDMETHODCALLTYPE Release()override{auto v=InterlockedDecrement(&n);if(!v)delete this;return v;}
  #define PROP(N,D) wstring N=D; HRESULT STDMETHODCALLTYPE get_##N(LPWSTR* v)override{return SHStrDupW(N.c_str(),v);} HRESULT STDMETHODCALLTYPE put_##N(LPCWSTR v)override{N=v?v:L"";return S_OK;}
- PROP(AdditionalBrowserArguments,L"")
+ PROP(AdditionalBrowserArguments,L"--force-webrtc-ip-handling-policy=default_public_interface_only")
  PROP(Language,L"pt-BR")
  PROP(TargetCompatibleBrowserVersion,L"120.0.0.0")
  HRESULT STDMETHODCALLTYPE get_AllowSingleSignOnUsingOSPrimaryAccount(BOOL*v)override{*v=sso;return S_OK;}
@@ -122,7 +122,7 @@ struct Options:Opt,Opt6{
  HRESULT STDMETHODCALLTYPE put_AreBrowserExtensionsEnabled(BOOL v)override{ext=v;return S_OK;}
 };
 struct Tab{
- int id;HWND host=nullptr;Ptr<Ctrl> c;Ptr<View> v;bool retired=false,visible=false,loading=false,sleep=false,low=false,suspending=false,dead=false;ULONGLONG hidden=0,requested=0;Ptr<ICoreWebView2Environment10> context;int space=0;string pending,site,lastVisit;int blocked=0;
+ int id;HWND host=nullptr;Ptr<Ctrl> c;Ptr<View> v;bool retired=false,visible=false,loading=false,sleep=false,low=false,suspending=false,dead=false;ULONGLONG hidden=0,requested=0;Ptr<ICoreWebView2Environment10> context;int space=0;string pending,site,lastVisit;int blocked=0;map<string,int> blockedHosts;bool cookieRestriction=false;
  void close(){dead=true;if(c)c->Close();if(host&&host!=win)DestroyWindow(host);host=nullptr;v.Reset();c.Reset();}
 };
 using Ref=shared_ptr<Tab>;
@@ -439,7 +439,7 @@ void initWeb(Ref t){
  shield(v,weak);if(prefs.value("limit",0)||prefs.value("upload",0))throttle(t);
  v->add_HistoryChanged(CB(HistoryChangedEventHandler,[weak](View*v,IUnknown*){
   auto t=weak.lock();if(!t||t->loading)return;auto u=READ(v,Source);
-  bool changed=http(u)&&u!=t->lastVisit;if(changed)t->lastVisit=u;status(t,changed);
+  bool changed=http(u)&&u!=t->lastVisit;if(changed){t->lastVisit=u;protection::reset(t);}status(t,changed);
  }),&token);
  v->add_PermissionRequested(CB(PermissionRequestedEventHandler,[](View*,ICoreWebView2PermissionRequestedEventArgs*a){
   COREWEBVIEW2_PERMISSION_KIND kind{};a->get_PermissionKind(&kind);
@@ -461,7 +461,7 @@ void initWeb(Ref t){
   if(t->id==-1&&u.find("https://chatgpt.com/")!=0&&u.find("https://auth.openai.com/")!=0&&u.find("https://auth0.openai.com/")!=0){a->put_Cancel(TRUE);if(http(u))send({{"event","popup"},{"url",u}});return;}
   auto site=domain(u);
   if(locked){a->put_Cancel(TRUE);return;}
-  if(t->site!=site){purgeSite(t,site);t->site=site;t->blocked=0;SetTimer(win,15,200,nullptr);}
+  if(t->site!=site){purgeSite(t,site);t->site=site;}protection::reset(t);protection::cookies(t);
   if(!t->requested)t->requested=GetTickCount64();t->loading=true;status(t);
  }),&token);
  v->add_NavigationCompleted(CB(NavigationCompletedEventHandler,[weak](View*,ICoreWebView2NavigationCompletedEventArgs*a){
@@ -517,7 +517,7 @@ void initShell(){
  v->add_NewWindowRequested(CB(NewWindowRequestedEventHandler,[](View*,ICoreWebView2NewWindowRequestedEventArgs*a){a->put_Handled(TRUE);}),&token);
  auto html=make_shared<string>(resource(101));
  trace("Recurso 101 bytes="+to_string(html->size()));
- if(updates::hex(updates::digest(*html+resource(103)+resource(104)))!=resource(105)){failed("Integridade dos recursos");return;}
+ if(updates::hex(updates::digest(*html+resource(103)+resource(104)+resource(106)+resource(107)))!=resource(105)){failed("Integridade dos recursos");return;}
  if(html->empty()){failed("HTML ausente");return;}
  HRESULT hr=v->add_NavigationStarting(CB(NavigationStartingEventHandler,[](View*,ICoreWebView2NavigationStartingEventArgs*a){
   if(READ(a,Uri)!=internalUrl){a->put_Cancel(TRUE);trace("Navegacao externa bloqueada na interface");}
@@ -597,7 +597,7 @@ void create(int id,string url,shared_ptr<PopupRequest> popup,int space,Context p
  // Dedicated user-data folder and browser process group. Never fall back to the primary profile.
  if(!startContext){attach({});return;}
  auto dir=base/L"Isolated"/(to_wstring(GetCurrentProcessId())+L"-"+to_wstring(GetTickCount64())+L"-"+to_wstring(id));
- auto options=new Options;options->ext=false;options->Language=english?L"en-US":L"pt-BR";
+ auto options=new Options;if(!prefs.value("rtc",true))options->AdditionalBrowserArguments=L"";options->ext=false;options->Language=english?L"en-US":L"pt-BR";
  auto hr=startContext(nullptr,dir.c_str(),options,CB(CreateCoreWebView2EnvironmentCompletedHandler,[attach](HRESULT result,Env* e){
   attach(AS(e,ICoreWebView2Environment10));
  }));
@@ -635,6 +635,7 @@ void importPrevious(){
 #include "news.hpp"
 #include "store.hpp"
 #include "extension_updates.hpp"
+#include "filter_updates.hpp"
 void command(J m){
  string cmd=m.value("cmd",""),u=m.value("url","");int id=m.value("id",0);
  auto t=tabs.count(id)?tabs.at(id):Ref{};
@@ -642,6 +643,8 @@ void command(J m){
  if(locked&&cmd!="applyUpdate"&&cmd!="exit"&&cmd!="log"&&cmd!="checkUpdate"&&cmd!="save"&&cmd!="cancelForUpdate")return;
  if(cmd=="cancelForUpdate"){for(auto&j:jobs){BOOL can=0;State s{};j.op->get_CanResume(&can);j.op->get_State(&s);if(can||s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS)j.op->Cancel();}return;}
  if(cmd=="forget"){forgetHistory=true;return;}
+ if(cmd=="lists"){protection::stats();return;}
+ if(cmd=="refreshLists"){protection::refresh(true);return;}
  if(cmd=="news"){getNews();return;}
  if(cmd=="builtin"&&!priv){catalogInstall(m.value("index",-1));return;}
  if(cmd=="background"){background::control(m);return;}
@@ -677,7 +680,7 @@ void command(J m){
   auto& next=m.at("prefs");
   bool changedRules=prefs.value("filters","")!=next.value("filters","")||prefs.value("allow","")!=next.value("allow","");
   bool changedPrivacy=prefs.value("strict",false)!=next.value("strict",false)||prefs.value("passwords",false)!=next.value("passwords",false)||prefs.value("folder","")!=next.value("folder","");
-  prefs=next;bool previousLang=english;setLocale();if(previousLang!=english)jumpList();if(up!=prefs.value("upload",0)||rate!=prefs.value("limit",0))for(auto&[i,a]:tabs)throttle(a);if(changedRules)rules();if(changedPrivacy)privacy();
+  prefs=next;bool previousLang=english;setLocale();if(previousLang!=english)jumpList();if(up!=prefs.value("upload",0)||rate!=prefs.value("limit",0))for(auto&[i,a]:tabs)throttle(a);if(changedRules)rules();if(changedPrivacy)privacy();for(auto&[id,tab]:tabs)protection::cookies(tab);
   reportBlocked();
   if(oldZoom!=prefs.value("zoom",100))
   for(auto&[k,a]:tabs)if(a->c&&k>=0)a->c->put_ZoomFactor(prefs.value("zoom",100)/100.);
@@ -799,7 +802,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
  case WM_SIZE:if(recovery)simpleLayout();else if(shell)resize();return 0;
  case WM_MOVE:if(shell&&shell->c)shell->c->NotifyParentWindowPositionChanged();for(auto&[id,t]:tabs)if(t->c)t->c->NotifyParentWindowPositionChanged();break;
  case WM_DPICHANGED:{RECT r=*(RECT*)l;SetWindowPos(h,0,r.left,r.top,r.right-r.left,r.bottom-r.top,SWP_NOZORDER|SWP_NOACTIVATE);return 0;}
- case WM_TIMER:if(w==15){KillTimer(h,15);reportBlocked();}if(w==16&&exiting){KillTimer(h,16);trace("Tempo limite ao limpar cookies.");drained=true;PostMessage(h,WM_CLOSE,0,0);}if(w==12)background::poll();if(w==10){NOTIFYICONDATAW n{sizeof n};n.hWnd=h;n.uID=10;Shell_NotifyIconW(NIM_DELETE,&n);KillTimer(h,10);}if(w==9){KillTimer(win,9);if(tabs.count(0)){tabs.at(0)->close();tabs.erase(0);}}if(w==7){SetTimer(win,7,21600000,nullptr);updates::check(false,true);}if(w==4&&!painted){trace("Tempo limite de 15 segundos sem confirmacao visual");help();}if(w==1){eco();store::refresh();}if(w==2){KillTimer(h,2);save();}if(w==3)downloads();return 0;
+ case WM_TIMER:if(w==21){SetTimer(win,21,21600000,nullptr);protection::refresh(false);}if(w==15){KillTimer(h,15);reportBlocked();}if(w==16&&exiting){KillTimer(h,16);trace("Tempo limite ao limpar cookies.");drained=true;PostMessage(h,WM_CLOSE,0,0);}if(w==12)background::poll();if(w==10){NOTIFYICONDATAW n{sizeof n};n.hWnd=h;n.uID=10;Shell_NotifyIconW(NIM_DELETE,&n);KillTimer(h,10);}if(w==9){KillTimer(win,9);if(tabs.count(0)){tabs.at(0)->close();tabs.erase(0);}}if(w==7){SetTimer(win,7,21600000,nullptr);updates::check(false,true);}if(w==4&&!painted){trace("Tempo limite de 15 segundos sem confirmacao visual");help();}if(w==1){eco();store::refresh();}if(w==2){KillTimer(h,2);save();}if(w==3)downloads();return 0;
  case WM_CLOSE:{
   if(!exiting){
   for(auto&j:jobs){COREWEBVIEW2_DOWNLOAD_STATE s{};j.op->get_State(&s);if(s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS){if(MessageBox(h,L"Cancelar os downloads ativos e sair?",brand,MB_YESNO|MB_DEFBUTTON2)!=IDYES)return 0;break;}}
@@ -839,7 +842,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,PWSTR arg,int){
  startContext=start;if(!start){error(L"WebView2Loader.dll ausente. Reinstale o navegador.");return 1;}
  auto version=(decltype(&GetAvailableCoreWebView2BrowserVersionString))GetProcAddress(dll,"GetAvailableCoreWebView2BrowserVersionString");
  LPWSTR ver=nullptr;if(version&&SUCCEEDED(version(nullptr,&ver)))trace("Runtime WebView2 "+take(ver));
- auto opts=new Options;opts->Language=english?L"en-US":L"pt-BR";if(recovery){opts->ext=false;opts->AdditionalBrowserArguments=L"--disable-gpu";}
+ if(!recovery){protection::load();if(!priv)SetTimer(win,21,20000,nullptr);}
+ auto opts=new Options;if(!prefs.value("rtc",true))opts->AdditionalBrowserArguments=L"";opts->Language=english?L"en-US":L"pt-BR";if(recovery){opts->ext=false;opts->AdditionalBrowserArguments=L"--disable-gpu";}
  auto hr=start(nullptr,(base/(recovery?L"RecoveryData":L"WebData")).c_str(),opts,CB(CreateCoreWebView2EnvironmentCompletedHandler,[](HRESULT hr,Env*e){
   checked("Ambiente WebView2 criado",hr);env=AS(e,ICoreWebView2Environment10);if(!env){failed("Ambiente WebView2 indisponivel");return;}create(recovery?1:-2);
  }));opts->Release();

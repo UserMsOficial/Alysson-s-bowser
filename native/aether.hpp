@@ -68,20 +68,25 @@ void rules(){
 #include "shield_rules.hpp"
 int ads=0,trackers=0;
 void shield(Ptr<View> v,weak_ptr<Tab> weak){
- static const set<string> adHosts={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","securepubads.g.doubleclick.net","ads.youtube.com","adnxs.com","amazon-adsystem.com","adsystem.com","adform.net","adsrvr.org","ads-twitter.com","advertising.com","pubmatic.com","openx.net","rubiconproject.com","smartadserver.com","taboola.com","outbrain.com","criteo.com","criteo.net","casalemedia.com","yieldmo.com","bidswitch.net","sharethrough.com","adroll.com","teads.tv","moatads.com","media.net","ad.doubleclick.net","zedo.com","ads.yahoo.com","ads.linkedin.com","adserver.com","mgid.com","adzerk.net","popads.net","propellerads.com","indexexchange.com","adsmoloco.com","adsafeprotected.com","doubleverify.com","adtech.de","undertone.com","revcontent.com","adcolony.com","unityads.unity3d.com"};
- static const set<string> metrics={"google-analytics.com","analytics.google.com","hotjar.com","hotjar.io","clarity.ms","bat.bing.com","scorecardresearch.com","pixel.facebook.com","analytics.tiktok.com","analytics.twitter.com","pixel.wp.com","quantserve.com","demdex.net","mathtag.com","bluekai.com","rlcdn.com","omtrdc.net","segment.io","api.segment.io","api.mixpanel.com","mouseflow.com","fullstory.com","luckyorange.com","snap.licdn.com","px.ads.linkedin.com","stats.g.doubleclick.net","mc.yandex.ru","pixel.quantserve.com","tracking.tradedoubler.com","beacon.krxd.net","stats.wp.com","static.ads-twitter.com","tr.snapchat.com"};
  EventRegistrationToken tok{};
- v->AddWebResourceRequestedFilter(L"http*://*/*",COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+ auto api=AS(v,ICoreWebView2_22);
+ if(!api||FAILED(api->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*",COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL)))
+  v->AddWebResourceRequestedFilter(L"*",COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+ if(auto v2=AS(v,ICoreWebView2_2))v2->add_DOMContentLoaded(CB(DOMContentLoadedEventHandler,[weak](View*,ICoreWebView2DOMContentLoadedEventArgs*){if(auto t=weak.lock())protection::cosmetics(t);}),&tok);
  v->add_WebResourceRequested(CB(WebResourceRequestedEventHandler,[weak](View*,ICoreWebView2WebResourceRequestedEventArgs*a){
-  auto t=weak.lock();if(!t||!prefs.value("shield",true)||matchesDomain(t->site,exceptions))return;
+  auto t=weak.lock();if(!t||t->dead||!protection::enabled(t->site))return;
   Ptr<ICoreWebView2WebResourceRequest> req;a->get_Request(&req);if(!req)return;
-  auto uri=READ(req,Uri),host=domain(uri);if(host.empty()||host==t->site)return;
-  static const Domains easy(103),privacyList(104);
-  bool ad=(prefs.value("easylist",true)&&easy.has(host))||matchesDomain(host,adHosts)||matchesDomain(host,extraRules);
-  if(!ad&&!(prefs.value("easyprivacy",true)&&privacyList.has(host))&&!matchesDomain(host,metrics)&&!uri.starts_with("https://www.facebook.com/tr/")&&!uri.starts_with("https://www.facebook.com/tr?"))return;
+  auto uri=READ(req,Uri);if(!uri.starts_with("https://")&&!uri.starts_with("http://"))return;
+  auto host=domain(uri);if(host.empty())return;
+  COREWEBVIEW2_WEB_RESOURCE_CONTEXT kind{};a->get_ResourceContext(&kind);
+  if(kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT&&host==t->site)return;
+  auto start=uri.find('/',8);
+  int decision=protection::decide(t->site,host,start==string::npos?string_view{}:string_view(uri).substr(start));
+  if(decision<=0)return;
+  bool ad=decision==1;
   Ptr<ICoreWebView2WebResourceResponse> res;
   auto context=t->context?t->context:env;if(context&&SUCCEEDED(context->CreateWebResourceResponse(nullptr,403,L"Blocked by Aether",L"Cache-Control: no-store",&res))&&SUCCEEDED(a->put_Response(res.Get()))){
-   if(ad)++ads;else ++trackers;++t->blocked;SetTimer(win,15,200,nullptr);
+   if(ad)++ads;else ++trackers;++t->blocked;if(t->blockedHosts.size()<100||t->blockedHosts.count(host))++t->blockedHosts[host];SetTimer(win,15,200,nullptr);
   }
  }),&tok);
 }

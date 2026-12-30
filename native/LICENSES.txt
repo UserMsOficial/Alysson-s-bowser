@@ -148,8 +148,13 @@ License: BSD-3-clause
  * THE SOFTWARE.
  *
 
-EasyList and EasyPrivacy • The EasyList authors (https://easylist.to/)
-Source https://easylist.to/easylist/easylist.txt and https://easylist.to/easylist/easyprivacy.txt
-The bundled, extracted domain-only filter data is distributed under CC BY-SA 3.0
+EasyList, EasyPrivacy and EasyList Portuguese
+The EasyList authors (https://easylist.to/)
+https://easylist.to/easylist/easylist.txt
+https://easylist.to/easylist/easyprivacy.txt
+https://easylist-downloads.adblockplus.org/easylistportuguese.txt
+License notice https://easylist.to/pages/licence.html
+We distribute the filter data under Creative Commons Attribution-ShareAlike 3.0 Unported
 https://creativecommons.org/licenses/by-sa/3.0/
-Changes: retain unconditional domain filters only, omit exceptions and their targets, sort and deduplicate.
+Line endings are normalized. The browser indexes a supported subset at runtime.
+No endorsement by the list authors is implied.

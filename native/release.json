@@ -1,6 +1,6 @@
 {
- "build":10109,
+ "build":10110,
  "version":"Beta 1.0",
- "notes":["Correções de Bugs","Novo painel de otimização","Reformulação de textos"],
- "notesEn":["Bug fixes","New performance panel","Revised text"]
+ "notes":["Aether Shield com proteção Padrão e Rigorosa, listas atualizáveis e regras para anúncios do YouTube.","Bloqueios por domínio, exceções por site e importação de filtros.","Novas opções para cookies, links, HTTPS e WebRTC.","Instalador redesenhado com progresso por etapa."],
+ "notesEn":["Standard and Strict protection, updated filter subscriptions and YouTube ad rules.","Blocked domains, site exceptions and filter import.","Cookie, link, HTTPS and WebRTC options.","Redesigned installer with step-by-step progress."]
 }

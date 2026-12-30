@@ -81,9 +81,10 @@ function retry(){
  let t=cur();act('close');t.live=false;t.type=t.url?'web':'home';select(t.id)
 }
 function extraEvent(m){
+ if(m.event==='filterStats')listStatus(m);
  if(m.event==='tasks')updateMeter(m);
  if(m.event==="background")bgPanel(m.items);
- if(m.event==='shield'){let t=tabs.find(a=>a.id===m.id);if(t&&hostOf(t.url)===m.host){t.blocked=m.count;showShield()}}
+ if(m.event==='shield'){let t=tabs.find(a=>a.id===m.id);if(t&&hostOf(t.url)===m.host){t.blocked=m.count;t.domains=m.domains||{};showShield();if(t===cur()&&panel==='shield'){shieldBreakdown(t);if($('#shieldCount'))$('#shieldCount').textContent=m.count+L(' bloqueios',' blocked');layout()}}}
  if(m.event==='crash'){
   let t=tabs.find(t=>t.id===m.id);if(t){t.type='crash';t.loading=false;if(t===cur())render();tabstrip()}
  }

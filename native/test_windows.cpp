@@ -43,12 +43,14 @@ bool runtimeTest(const fs::path& folder){
     auto snapshot=memorySnapshot(true);
     if(!snapshot.bytes||snapshot.rows.empty()){PostQuitMessage(1);return;}
     cout<<"Media host, frame restoration and RAM sampling OK"<<endl;
+    prefs["shield"]=true;extraRules.insert("blocked.invalid");
     auto site=folder.parent_path()/L"site";fs::create_directory(site);
     ofstream html(site/"index.html");
     html<<R"HTML(<!doctype html><title>File test</title><body><script>
+     const img=new Image;img.src="https://blocked.invalid/banner.png";document.body.append(img);
      const link=document.createElement('a');
      link.href=URL.createObjectURL(new Blob(['Aether transfer'],{type:'text/plain'}));
-     link.download='ordinary.txt';document.body.append(link);link.click()
+     link.download='ordinary.txt';document.body.append(link);setTimeout(()=>link.click(),500)
     </script></body>)HTML";html.close();
     auto host=AS(view,ICoreWebView2_3);
     if(!host){PostQuitMessage(1);return;}
@@ -106,6 +108,7 @@ bool runtimeTest(const fs::path& folder){
     require(fs::equivalent(file.parent_path(),folder));
     auto data=readSmall(file,32*1024*1024);
     if(stage==0){
+     require(tab->blockedHosts.count("blocked.invalid")>0);cout<<"Shield WebView2 request and counter OK"<<endl;
      require(data=="Aether transfer");cout<<"Blob TXT download and destination OK"<<endl;
      ++stage;
      status(tab->v->Navigate(L"https://github.com/UserMsOficial/Alysson-s-bowser/archive/d224d638cd30f467757c056610c4edd0b9947857.zip"));
