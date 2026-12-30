@@ -20,3 +20,7 @@ Para simular a comunicação do host, execute node native/diagnostico.cjs com CH
 
 O script baixa EasyList e EasyPrivacy antes de chamar pack.cjs. O empacotamento gera no diretório build as tabelas de domínio e o SHA-256 dos recursos. Os números de filtros podem variar com a publicação das listas. A verificação interna detecta corrupção acidental. A autenticidade da atualização depende do manifesto assinado.
 Para testes da interface, a partir da raiz execute node native/test_release.cjs e node native/test_beta.cjs com Playwright disponível e CHROME apontando para o Chromium. O segundo usa dados simulados para a previsão e para uma oferta futura de atualização. O validador de Windows usa o WebView2 e perfis descartáveis para cookies, extensão, transferências, DPAPI e substituição do aplicativo.
+
+## Windows ARM64
+
+Após bash native/compilar.sh, execute bash native/arm.sh na raiz do projeto. O segundo passo reutiliza os recursos e o SDK, seleciona WebView2Loader.dll ARM64 e usa LLVM-MinGW com a verificação de integridade de native/arm-toolchain.sh. Requer tar e xz. Confira com file build/Aether_ARM64.exe. O instalador NSIS é um bootstrapper x86 que instala o aplicativo ARM64 nativo. Teste em Windows on Arm antes de distribuir.
