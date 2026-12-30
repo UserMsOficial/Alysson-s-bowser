@@ -252,3 +252,4 @@ jobs:
               Alysson.exe|Aether.exe|Aether_ARM64.exe|canal.json|update.json|update.sig) gh release delete-asset "$tag" "$name" -y ;;
             esac
           done <assets.tsv
+# Corrigir leitura de caminhos dos ícones no LLVM para ARM64
