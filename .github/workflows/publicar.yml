@@ -1,44 +1,14 @@
-name: Publicar versão assinada
-on:
-  push:
-    branches: [main]
-    paths: ['dist/update.json']
-  workflow_dispatch:
+name: Verificar instaladores públicos
+on: workflow_dispatch
 permissions:
-  contents: write
-concurrency: publicar-aether
+  contents: read
 jobs:
-  release:
+  verificar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Conferir pacote e publicar
+      - name: Conferir lista de instaladores
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          cd dist
-          node <<'NODE'
-          const fs=require('fs'),c=require('crypto'),assert=require('assert/strict')
-          const meta=require('./update.json'),cfg=require('./canal.json')
-          assert.equal(cfg.repo,process.env.GITHUB_REPOSITORY)
-          assert.equal(meta.repo,cfg.repo)
-          assert.match(meta.version,/^Beta \d+\.\d+$/)
-          const b=Buffer.from(cfg.key,'base64')
-          const pub=c.createPublicKey({format:'jwk',key:{kty:'RSA',n:b.subarray(27).toString('base64url'),e:b.subarray(24,27).toString('base64url')}})
-          assert(c.verify('sha256',fs.readFileSync('update.json'),pub,fs.readFileSync('update.sig')))
-          assert.equal(c.createHash('sha256').update(fs.readFileSync('Aether_Setup.exe')).digest('hex'),meta.sha256)
-          assert.equal(c.createHash('sha256').update(fs.readFileSync('Aether.exe')).digest('hex'),meta.appSha256)
-          assert.equal(c.createHash('sha256').update(b).digest('hex'),'957959044c1ff6c8e3fe88dd7570f5c04823f510c540ba9c4e57de9c1db77560')
-          fs.writeFileSync('notes.md',meta.notes.map(s=>'- '+s).join('\n'))
-          NODE
-          version=$(node -p "require('./update.json').version")
-          build=$(node -p "require('./update.json').build")
-          assert_bundle() { test "$(sha256sum "$1" | cut -d' ' -f1)" = "$(node -p "require('./update.json').$2")"; }
-          assert_bundle Aether_ARM64.exe arm64Sha256
-          assert_bundle Aether_Setup_ARM64.exe arm64SetupSha256
-          cp Aether.exe Alysson.exe
-          gh release create "beta-${version#Beta }-build.$build" Aether_Setup.exe Aether.exe Aether_Setup_ARM64.exe Aether_ARM64.exe Alysson.exe update.json update.sig canal.json --latest --target "$GITHUB_SHA" --title "Aether Browser $version" --notes-file notes.md
-
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.assets[].name' | sort >actual
+          printf '%s\n' Aether_Setup.exe Aether_Setup_ARM64.exe | sort | diff - actual
