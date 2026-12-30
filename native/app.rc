@@ -1,0 +1,4 @@
+1 ICON "app.ico"
+1 24 "app.manifest"
+101 RCDATA "packed.html"
+102 RCDATA "release.json"

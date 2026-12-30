@@ -1,0 +1,35 @@
+Alysson's Browser  |  Windows x64
+
+Instalação
+O instalador cria um atalho no menu Iniciar e, opcionalmente, na área de trabalho. O aplicativo usa o Microsoft Edge WebView2. Se o componente estiver ausente ou desatualizado, o instalador solicitará sua instalação pela internet. A pasta padrão é %LOCALAPPDATA%\Programs\Alysson Browser. A instalação é individual. Este instalador não possui certificado Authenticode. Mantenha as proteções do Windows ativadas.
+
+Navegação
+O botão Início abre a página inicial na aba atual. O botão + cria uma nova aba.
+Ctrl+L seleciona o endereço. Digite o endereço do site ou pesquise no Google.
+Ctrl+T abre uma aba. Ctrl+W fecha a atual. Ctrl+Shift+T reabre a última aba fechada.
+Arraste as abas para reordená-las. Clique com o botão central para fechar.
+Ctrl+Tab e Ctrl+Shift+Tab alternam abas. Alt+setas navega no histórico da página.
+Ctrl+D salva ou remove um favorito. Ctrl+B, Ctrl+H e Ctrl+J exibem favoritos, histórico e downloads. Selecione Expandir para consultar a lista completa.
+Ctrl+F localiza texto em sites. Ctrl+P imprime ou exporta para PDF. F11 alterna a tela cheia.
+No menu, use o X da barra superior ou Esc para retornar. Fechar janela encerra a janela atual.
+
+Privacidade
+Em Downloads, escolha a pasta padrão e ative ou desative a pergunta antes de salvar. Em Ctrl+J > Expandir, consulte o motivo de uma interrupção e use Retomar quando disponível. A opção Preparar a próxima navegação pode ser desativada em Configurações.
+Ctrl+Shift+N abre a janela privada. Downloads permanecem no disco. A janela privada não oculta a conexão dos sites ou da rede.
+Em Configurações, escolha o nível de prevenção de rastreamento, o registro do histórico local e o bloqueio de novos pedidos de localização, câmera, microfone e notificações. Para revogar autorizações anteriores, redefina permissões e ajustes. Páginas abertas podem exigir recarregamento.
+O histórico local e as abas da sessão são listas diferentes. Limpar histórico ao sair descarta as duas no encerramento normal. O cache e os dados dos sites podem ser excluídos separadamente. A exclusão dos dados dos sites pode encerrar sessões.
+O perfil fica em %LOCALAPPDATA%\AlyssonBrowser. O arquivo state.json contém preferências, histórico local, favoritos e abas salvas em texto simples. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
+
+Extensões
+Em Extensões, consulte os catálogos do Chrome, Opera e Edge. A instalação direta pelas lojas não está disponível. Para importar uma extensão Manifest V3, selecione Importar arquivo (CRX, NEX ou ZIP) ou Adicionar pasta. Arquivos são descompactados no perfil. A identidade do editor do pacote local não é validada. Use apenas extensões confiáveis. A compatibilidade com APIs específicas e pop-ups de extensões depende do WebView2.
+
+Desempenho
+O modo econômico solicita a suspensão de abas inativas. O WebView2 avalia se a suspensão é possível. O navegador preserva abas com áudio em reprodução. A restauração de sessão recarrega os endereços sob demanda, sem garantir a recuperação de formulários.
+O painel opcional do ChatGPT só carrega ao abrir. Usa uma sessão separada, sem acesso automático às abas. O serviço pode exigir login.
+
+Atualizações
+Em Menu > Sobre e atualizações, ative a consulta automática ao GitHub. Com o navegador aberto, uma janela normal verifica a cada minuto. Ao receber o aviso, salve formulários e conclua downloads. Selecione Atualizar e reiniciar e confirme. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar Alysson.exe. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
+Canal oficial: https://github.com/UserMsOficial/Alysson-s-bowser/releases
+
+Suporte
+F8 abre logs.txt na pasta do aplicativo ou, sem permissão de escrita, no perfil. Se a interface não responder, aguarde o aviso de recuperação. O parâmetro --recovery permite abrir a janela simplificada. A desinstalação pelo Windows preserva os dados do perfil e o WebView2 compartilhado.

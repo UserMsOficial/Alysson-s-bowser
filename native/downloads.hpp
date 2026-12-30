@@ -1,0 +1,138 @@
+// DownloadStarting is deferred so the native save dialog never runs inside a WebView2 callback.
+using StartArgs=ICoreWebView2DownloadStartingEventArgs;
+using Reason=COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON;
+using State=COREWEBVIEW2_DOWNLOAD_STATE;
+string reasonText(Reason r){
+ switch(r){
+#define WHY(name,msg) case COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_##name: return msg
+ WHY(FILE_ACCESS_DENIED,"A pasta não permite gravação. Escolha outro local.");
+ WHY(FILE_NO_SPACE,"Espaço insuficiente no disco.");
+ WHY(FILE_NAME_TOO_LONG,"Escolha um nome ou caminho mais curto.");
+ WHY(FILE_TOO_LARGE,"O arquivo excede o tamanho permitido pelo disco.");
+ WHY(FILE_MALICIOUS,"Arquivo bloqueado por segurança.");
+ WHY(FILE_BLOCKED_BY_POLICY,"Download bloqueado por uma política de segurança.");
+ WHY(FILE_SECURITY_CHECK_FAILED,"A verificação de segurança falhou.");
+ WHY(FILE_FAILED,"Não foi possível gravar o arquivo. Escolha outra pasta.");
+ WHY(FILE_TRANSIENT_ERROR,"Falha temporária ao gravar o arquivo.");
+ WHY(FILE_TOO_SHORT,"O arquivo recebido está incompleto.");
+ WHY(FILE_HASH_MISMATCH,"A integridade do arquivo não pôde ser confirmada.");
+ WHY(NETWORK_FAILED,"Falha de rede. Verifique a conexão.");
+ WHY(NETWORK_TIMEOUT,"O servidor demorou para responder.");
+ WHY(NETWORK_DISCONNECTED,"Conexão interrompida.");
+ WHY(NETWORK_SERVER_DOWN,"Servidor indisponível.");
+ WHY(NETWORK_INVALID_REQUEST,"Solicitação de download inválida.");
+ WHY(SERVER_FAILED,"O servidor não conseguiu enviar o arquivo.");
+ WHY(SERVER_NO_RANGE,"O servidor não aceita retomada. Inicie novamente no site.");
+ WHY(SERVER_BAD_CONTENT,"O servidor não retornou um arquivo válido.");
+ WHY(SERVER_UNAUTHORIZED,"Entre na conta no site de origem e tente novamente.");
+ WHY(SERVER_CERTIFICATE_PROBLEM,"O certificado do servidor não pôde ser validado.");
+ WHY(SERVER_FORBIDDEN,"O site recusou o download. Verifique seu acesso.");
+ WHY(SERVER_UNEXPECTED_RESPONSE,"Resposta inesperada do servidor.");
+ WHY(SERVER_CONTENT_LENGTH_MISMATCH,"O tamanho recebido não corresponde ao esperado.");
+ WHY(SERVER_CROSS_ORIGIN_REDIRECT,"O servidor redirecionou para outra origem.");
+ WHY(USER_CANCELED,"Cancelado pelo usuário.");
+ WHY(USER_SHUTDOWN,"O navegador ou a aba foi fechado.");
+ WHY(USER_PAUSED,"Transferência pausada.");
+ WHY(DOWNLOAD_PROCESS_CRASHED,"Falha no processo de transferência.");
+#undef WHY
+ default:return "O motor não informou o motivo.";
+ }
+}
+bool pendingDownload(const Ref& t){
+ for(auto&j:jobs)if(j.owner==t){
+  State s{};BOOL can=FALSE;
+  j.op->get_State(&s);j.op->get_CanResume(&can);
+  if(s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS||can)return true;
+ }
+ return false;
+}
+void downloads(){
+ J rows=J::array();bool busy=false;int k=0;vector<Ref> release;
+ for(auto&j:jobs){
+  auto op=j.op;State s{};Reason reason{};BOOL can=FALSE;INT64 n=0,total=0;
+  if(FAILED(op->get_State(&s))){++k;continue;}
+  op->get_BytesReceived(&n);op->get_TotalBytesToReceive(&total);
+  bool going=s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS;
+  bool done=s==COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED;
+  if(!going&&!done){op->get_InterruptReason(&reason);op->get_CanResume(&can);}
+  bool paused=reason==COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_PAUSED;
+  bool canceled=reason==COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_USER_CANCELED;
+  string state=going?"Baixando":done?"Concluído":paused?"Pausado":canceled?"Cancelado":"Interrompido";
+  string detail=(!going&&!done&&!paused&&!canceled)?reasonText(reason):"";
+  if(!detail.empty()&&j.store)detail+=" A instalação direta pela loja pode exigir o navegador de origem. Use a opção Importar arquivo para pacotes locais.";
+  if(j.last!=state){
+   j.last=state;
+   trace("Download "+to_string(k)+" estado="+state+" motivo="+to_string((int)reason)+" bytes="+to_string(n));
+   if(!detail.empty())toast("Download interrompido • "+reasonText(reason));
+   else if(done)toast("Download concluído");
+   else if(going)toast("Download iniciado • Ctrl+J");
+  }
+  if(!going&&!can&&j.owner){if(j.owner->retired)release.push_back(j.owner);j.owner.reset();}
+  auto now=GetTickCount64();
+  busy|=going;
+  if(!j.time||now-j.time>=500||!going){
+   j.speed=j.time&&now>j.time&&going?max(0LL,n-j.prev)*1000/(now-j.time):0;
+   j.prev=n;j.time=now;
+  }
+  string path=READ(op,ResultFilePath);if(!path.empty())j.path=path;
+  rows.push_back({{"id",k++},{"path",j.path},{"url",j.url},{"date",j.date},{"n",n},{"total",total},{"rate",j.speed},{"can",bool(can)},{"state",state},{"detail",detail},{"reason",int(reason)}});
+ }
+ for(auto&t:release)if(!t->dead&&!pendingDownload(t))t->close();
+ send({{"event","jobs"},{"items",rows}});
+ if(busy)SetTimer(win,3,1000,nullptr);else KillTimer(win,3);
+}
+struct SaveRequest{
+ Ptr<StartArgs> args;
+ Ptr<ICoreWebView2Deferral> wait;
+ bool accept=false;
+ ~SaveRequest(){if(!accept)args->put_Cancel(TRUE);if(wait)wait->Complete();}
+};
+HRESULT chooseFile(const fs::path& suggested,fs::path& output){
+ Ptr<IFileSaveDialog> d;
+ HRESULT hr=CoCreateInstance(CLSID_FileSaveDialog,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&d));if(FAILED(hr))return hr;
+ DWORD flags=0;d->GetOptions(&flags);
+ hr=d->SetOptions(flags|FOS_FORCEFILESYSTEM|FOS_PATHMUSTEXIST|FOS_OVERWRITEPROMPT|FOS_NOREADONLYRETURN|FOS_DONTADDTORECENT);
+ if(FAILED(hr))return hr;
+ d->SetTitle(L"Salvar como");
+ auto name=suggested.filename().wstring();if(name.empty())name=L"download";
+ d->SetFileName(name.c_str());
+ auto ext=suggested.extension().wstring();
+ if(ext.size()>1&&ext.size()<20)d->SetDefaultExtension(ext.c_str()+1);
+ fs::path initial=wide(prefs.value("folder",""));
+ error_code ec;if(initial.empty()||!fs::is_directory(initial,ec))initial=suggested.parent_path();
+ Ptr<IShellItem> folder;
+ if(!initial.empty()&&SUCCEEDED(SHCreateItemFromParsingName(initial.c_str(),nullptr,IID_PPV_ARGS(&folder))))d->SetFolder(folder.Get());
+ if(FAILED(hr=d->Show(win)))return hr;
+ Ptr<IShellItem> item;PWSTR p=nullptr;
+ if(FAILED(hr=d->GetResult(&item))||FAILED(hr=item->GetDisplayName(SIGDN_FILESYSPATH,&p)))return hr;
+ output=p;CoTaskMemFree(p);return output.is_absolute()?S_OK:E_INVALIDARG;
+}
+void startDownload(Ref owner,StartArgs* a){
+ auto req=make_shared<SaveRequest>();req->args=a;
+ Ptr<Job> op;
+ if(FAILED(a->get_DownloadOperation(&op))||!op||FAILED(a->GetDeferral(&req->wait))||!req->wait){
+  req->accept=true;trace("WebView2: usando fluxo nativo de download");return;
+ }
+ auto source=READ(owner->v,Source);
+ bool store=source.starts_with("https://chromewebstore.google.com/")||source.starts_with("https://addons.opera.com/")||source.starts_with("https://microsoftedge.microsoft.com/addons/");
+ bool ask=prefs.value("askDownload",true);
+ defer([req,op,owner,store,ask]()mutable{
+  if(closing||owner->dead)return;
+  fs::path target=wide(READ(req->args,ResultFilePath));
+  if(ask){
+   fs::path output;auto hr=chooseFile(target,output);
+   if(hr==HRESULT_FROM_WIN32(ERROR_CANCELLED)){trace("Salvar como cancelado");return;}
+   if(FAILED(hr)){checked("Salvar como",hr);toast("Não foi possível abrir a janela Salvar como.");return;}
+   if(FAILED(hr=req->args->put_ResultFilePath(output.c_str()))){checked("Destino recusado",hr);toast("Não foi possível salvar neste local.");return;}
+   target=output;
+  }
+  // Keep WebView2's built-in security and confirmation UI available.
+  Transfer j;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
+  auto url=READ(op,Uri);if(http(url)&&url.size()<8192)j.url=url;
+  EventRegistrationToken token{};
+  op->add_StateChanged(CB(StateChangedEventHandler,[](Job*,IUnknown*){defer(downloads);}),&token);
+  jobs.push_back(move(j));
+  req->accept=true;req.reset();
+  defer(downloads);
+ });
+}

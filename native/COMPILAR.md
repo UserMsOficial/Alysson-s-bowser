@@ -1,0 +1,19 @@
+# Alysson's Browser
+
+Aplicativo Win32 em C++20 com WebView2. A interface local usa HTML, CSS e JavaScript embutidos em um recurso do executável. Não há dependência de Python. A interface recebe comandos somente do controle interno, que usa uma rota interna reservada. As páginas da web usam controles separados com mensagens desativadas. O painel do ChatGPT possui perfil separado e é criado sob demanda.
+
+## Reproduzir a compilação em Linux
+
+Use MinGW-w64 x86_64 com GCC 14 ou posterior, binutils, Node.js para empacotar o recurso, nlohmann/json 3.11, NSIS 3.11, curl e unzip. No Debian os pacotes incluem g++-mingw-w64-x86-64-posix, binutils-mingw-w64-x86-64, gcc-mingw-w64-x86-64-posix, nlohmann-json3-dev, nsis e nsis-common. Na pasta pai de native, rode bash native/compilar.sh. O script baixa o SDK do NuGet e o bootstrapper Evergreen da Microsoft. Confirme a origem e a assinatura dos binários antes de distribuir. Os artefatos saem em build. Para reprodução exata use a mesma versão do bootstrapper, compilador e bibliotecas. A versão do bootstrapper baixada pode mudar.
+
+## Verificações
+
+O script teste.cjs usa Playwright com Chromium e um substituto local para a comunicação do WebView2. Execute na pasta pai após compilar, com Chromium instalado e a variável CHROME apontando para seu executável. Os testes da interface não substituem o teste dos componentes nativos.
+
+Em Windows x64, teste o instalador com e sem o runtime, a pasta escolhida, o atalho e a desinstalação. Verifique navegação em HTTPS, abertura e fechamento de abas, histórico após reiniciar, privacidade de uma janela separada, suspensão, downloads e a importação com uma cópia de dados de teste. Confirme que o painel não inicia quando o botão está oculto. O aplicativo usa %LOCALAPPDATA%\AlyssonBrowser. Leia Guia.txt para detalhes e limitações.
+
+## Diagnóstico da abertura
+
+A tela principal é atendida em memória pelo WebResourceRequested do controle de interface, no endereço reservado https://alysson.invalid/index.html. O conteúdo vem do recurso 101 e não exige um servidor externo. O host recebe confirmações separadas do JavaScript e da montagem visual. Um temporizador nativo de 15 segundos funciona mesmo sem a interface web. O parâmetro --recovery usa controles Win32, diretório WebView2 separado e modo privado, sem carregar a interface HTML.
+
+Para simular a comunicação do host, execute node native/diagnostico.cjs com CHROME apontando para Chromium e Playwright disponível. A suíte cobre os cenários normal, privado, restauração, sessão malformada e mensagem de inicialização ausente. Verifique também em Windows a abertura de logs.txt com F8 e o atalho de recuperação. O teste de Chromium não executa os callbacks COM.
