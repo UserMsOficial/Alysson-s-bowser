@@ -47,7 +47,8 @@ bool pendingDownload(const Ref& t){
  return false;
 }
 void downloads(){
- J rows=J::array();bool busy=false;int k=0;vector<Ref> release;
+ J rows=J::array();bool busy=false,dirty=false;int k=0,slots=clamp(prefs.value("queue",3),1,20);
+ for(auto&j:jobs){State s{};if(SUCCEEDED(j.op->get_State(&s))&&s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS&&!j.queued)--slots;}vector<Ref> release;
  for(auto&j:jobs){
   auto op=j.op;State s{};Reason reason{};BOOL can=FALSE;INT64 n=0,total=0;
   if(FAILED(op->get_State(&s))){++k;continue;}
@@ -62,9 +63,12 @@ void downloads(){
   bool storeFailure=!j.listing.empty()&&reason==COREWEBVIEW2_DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED;
   string state=blocked?"Bloqueado":going?"Baixando":done?"Concluído":paused?"Pausado":canceled?"Cancelado":"Interrompido";
   string detail=(!going&&!done&&!paused&&!canceled)?reasonText(reason):"";
-  if(storeFailure)detail="A instalação pelo botão da loja falhou. Use Instalar extensão do Alysson.";
+  if(storeFailure)detail="A instalação pelo botão da loja falhou. Use Instalar extensão do Aether.";
   else if(!blocked&&!detail.empty()&&j.store)detail+=" Na Chrome Web Store, use Instalar extensão na barra do navegador. Para pacotes locais, use Importar arquivo.";
+  if(j.queued&&can&&slots>0&&SUCCEEDED(op->Resume())){--slots;j.queued=false;}
+  if(j.queued&&can)state="Na fila";
   if(j.last!=state){
+   dirty=true;if(done&&!j.temporary)notifyFile();
    j.last=state;
    trace("Download "+to_string(k)+" estado="+state+" motivo="+to_string((int)reason)+" bytes="+to_string(n));
    if(storeFailure){
@@ -74,7 +78,7 @@ void downloads(){
      if(priv||closing||store::active()||!tabs.count(active))return;
      auto t=tabs.at(active);
      if(!t->v||crx3::listing(READ(t->v,Source))!=crx3::listing(page))return;
-     if(MessageBoxW(win,L"A loja não concluiu a transferência. Usar o instalador de extensões do Alysson? Você poderá revisar as permissões antes de instalar.",brand,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)store::start(page);
+     if(MessageBoxW(win,L"A loja não concluiu a transferência. Usar o instalador de extensões do Aether? Você poderá revisar as permissões antes de instalar.",brand,MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)==IDYES)store::start(page);
     });
    }
    else if(!detail.empty())toast((blocked?string("Download bloqueado • "):string("Download interrompido • "))+reasonText(reason));
@@ -95,10 +99,12 @@ void downloads(){
    j.prev=n;j.time=now;
   }
   string path=READ(op,ResultFilePath);if(!path.empty())j.path=path;
-  rows.push_back({{"id",k++},{"path",j.path},{"url",j.url},{"date",j.date},{"n",n},{"total",total},{"rate",j.speed},{"can",bool(can)},{"state",state},{"detail",detail},{"reason",int(reason)},{"extension",storeFailure}});
+  rows.push_back({{"id",k++},{"path",j.path},{"url",j.url},{"date",j.date},{"n",n},{"total",total},{"rate",j.speed},{"can",bool(can)},{"state",state},{"detail",detail},{"reason",int(reason)},{"extension",storeFailure},{"temporary",j.temporary}});
  }
  for(auto&t:release)if(!t->dead&&!pendingDownload(t))t->close();
- send({{"event","jobs"},{"items",rows}});
+ records=rows;if(dirty)persistTransfers();
+ J combined=previous;for(auto&r:rows)if(r["temporary"]!=true)combined.push_back(r);
+ send({{"event","jobs"},{"items",combined}});
  if(busy)SetTimer(win,3,1000,nullptr);else KillTimer(win,3);
 }
 struct SaveRequest{
@@ -130,10 +136,12 @@ HRESULT chooseFile(const fs::path& suggested,fs::path& output){
 void trackTransfer(Ref owner,Ptr<Job> op,bool store,const string& source,const fs::path& target,shared_ptr<ExtensionDownload> package){
   Transfer j;
   if(!priv&&!crx3::listing(source).empty()&&owner->id>0)j.listing=source;
-  j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
+  j.temporary=bool(package);j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
   auto url=READ(op,Uri);if(http(url)&&url.size()<8192)j.url=url;
   EventRegistrationToken token{};
   op->add_StateChanged(CB(StateChangedEventHandler,[](Job*,IUnknown*){defer(downloads);}),&token);
+  int count=0;for(auto&other:jobs){State s{};if(SUCCEEDED(other.op->get_State(&s))&&s==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS)++count;}
+  if(!store&&count>=prefs.value("queue",3))defer([op]{for(auto&j:jobs)if(j.op.Get()==op.Get())j.queued=SUCCEEDED(op->Pause());downloads();});
   jobs.push_back(move(j));
 }
 void startDownload(Ref owner,StartArgs* a){
@@ -146,7 +154,7 @@ void startDownload(Ref owner,StartArgs* a){
  bool store=source.starts_with("https://chromewebstore.google.com/")||source.starts_with("https://addons.opera.com/")||source.starts_with("https://microsoftedge.microsoft.com/addons/");
  bool ask=prefs.value("askDownload",true);
  trace(string("Download recebido. Seletor=")+(ask?"sim":"nao")+(store?" loja":" arquivo"));
- if(!ask&&!store){
+ if(!ask&&!store&&!prefs.value("sortFiles",false)){
   // No custom picker or redirection. Do not hold a deferral for ordinary downloads.
   req->accept=true;
   trackTransfer(owner,op,false,source,wide(READ(a,ResultFilePath)),{});
@@ -158,6 +166,7 @@ void startDownload(Ref owner,StartArgs* a){
  defer([req,op,owner,store,ask,source]()mutable{
   if(closing||owner->dead)return;
   fs::path target=wide(READ(req->args,ResultFilePath));
+  if(!store&&prefs.value("sortFiles",false))target=category(target);
   shared_ptr<ExtensionDownload> package;
   auto suffix=target.extension().wstring();if(!suffix.empty())CharLowerBuffW(suffix.data(),suffix.size());
   // Redirect only archive downloads initiated on known extension catalog pages.
@@ -175,8 +184,8 @@ void startDownload(Ref owner,StartArgs* a){
     if(FAILED(hr)){checked("Destino temporario",hr);toast("Não foi possível preparar o download da extensão.");return;}
     target=package->file;
    }catch(...){toast("Não foi possível preparar o download da extensão.");return;}
-  }else if(ask){
-   fs::path output;auto hr=chooseFile(target,output);
+  }else if(ask||!store){
+   fs::path output=target;auto hr=ask?chooseFile(target,output):S_OK;
    if(hr==HRESULT_FROM_WIN32(ERROR_CANCELLED)){trace("Salvar como cancelado");return;}
    if(FAILED(hr)){checked("Salvar como",hr);toast("Não foi possível abrir a janela Salvar como.");return;}
    error_code ec;

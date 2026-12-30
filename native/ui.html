@@ -1,5 +1,5 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Alysson's Browser</title>
+<title>Aether Browser</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--base:#0d1119;--panel:#181f2c;--stroke:#ffffff15;--fg:#eff3ff;--muted:#a0aec4;--accent:#6fe4d1;background:var(--base);color:var(--fg);font:14px 'Segoe UI Variable','Segoe UI',sans-serif;overflow:hidden;user-select:none}
 button,input,select{font:inherit;color:inherit;outline-offset:2px}button,select{border:0;background:transparent;border-radius:9px;padding:9px 12px;cursor:pointer;white-space:nowrap;transition:background .13s}button:hover,button.on{background:#ffffff12;color:var(--accent)}button:disabled{opacity:.32;cursor:default}input,select{background:var(--panel);border:1px solid var(--stroke);border-radius:11px;padding:10px 14px;min-width:0}input:focus,select:focus{outline:1px solid var(--accent)}input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
@@ -10,9 +10,9 @@ small,.sub{font-size:13px;color:var(--muted);line-height:1.6}footer{position:abs
 .tab .favicon{width:16px;height:16px;flex:none;object-fit:contain}.menu>.row button{width:auto;border:none}.menu>.row{justify-content:space-between}.menu .zoom button{display:inline-flex;width:auto;border:0}.menu h2{margin-bottom:12px}.menu button{padding:10px 12px}.menu .zoom{margin:6px 0}.about{max-width:800px}.about li{padding:6px 0}.about ul{margin:0;padding-left:20px}.about .tile button.primary{background:var(--accent)}.about .tile button.primary:hover{color:var(--base)}#installStore,#notice{background:var(--accent);color:var(--base);font:600 12px 'Segoe UI';padding:6px 10px}.store{margin:14px 0}.store .sub{max-width:560px}.tab .grow{line-height:20px}
 </style>
 <header><img class="mark"><div id="tabs" class="grow"></div><button onclick="add()" title="Nova aba • Ctrl+T">＋</button><span id="private" class="badge" hidden>Privado</span></header>
-<nav><button id="back" onclick="act('back')" title="Voltar">←</button><button id="next" onclick="act('next')" title="Avançar">→</button><button id="reload" onclick="act(cur().loading?'stop':'reload')" title="Recarregar">↻</button><button id="homeButton" onclick="homeTab()" title="Início">⌂</button><div id="location" class="grow"><span id="protocol">⌕</span><input id="address" spellcheck="false" class="grow" placeholder="Pesquisar no Google ou digitar endereço"><button id="star" onclick="favorite()" title="Favoritar • Ctrl+D">☆</button></div><button id="installStore" title="Instalar a extensão desta página no Alysson's Browser" onclick="act('installStore')" hidden>Instalar extensão</button><button id="ai"  onclick="chat()" hidden>✦ ChatGPT</button><button title="Downloads • Ctrl+J" onclick="quick('jobs')">⇩</button><button title="Configurações" class="optional" onclick="page('settings')">⚙</button><button id="notice" onclick="page('about')" hidden>Atualizar</button><button id="menuKey" title="Menu" onclick="menu()">☰</button></nav>
+<nav><button id="back" onclick="backHome()" title="Voltar">←</button><button id="next" onclick="act('next')" title="Avançar">→</button><button id="reload" onclick="act(cur().loading?'stop':'reload')" title="Recarregar">↻</button><button id="homeButton" onclick="homeTab()" title="Início">⌂</button><div id="location" class="grow"><span id="protocol">⌕</span><input id="address" spellcheck="false" class="grow" placeholder="Pesquisar no Google ou digitar endereço"><button id="star" onclick="favorite()" title="Favoritar • Ctrl+D">☆</button></div><button id="installStore" title="Instalar a extensão desta página no Aether Browser" onclick="act('installStore')" hidden>Instalar extensão</button><button id="ai"  onclick="chat()" hidden>✦ ChatGPT</button><button title="Downloads • Ctrl+J" onclick="quick('jobs')">⇩</button><button title="Configurações" class="optional" onclick="page('settings')">⚙</button><button id="notice" onclick="page('about')" hidden>Atualizar</button><button class="optional" title="Dividir janela" onclick="splitView()">◫</button><button id="menuKey" title="Menu" onclick="menu()">☰</button></nav>
 <div id="rail" class="row" hidden></div><div id="side" hidden>ChatGPT　•　Painel separado <button onclick="chat()">Fechar ×</button></div>
-<main><div class="page">Iniciando o Alysson's Browser… <button class="soft" onclick="window.chrome.webview.postMessage({cmd:'log'})">Abrir log • F8</button></div></main><div id="toast"></div>
+<aside id="dock"></aside><main><div class="page">Iniciando o Aether Browser… <button class="soft" onclick="window.chrome.webview.postMessage({cmd:'log'})">Abrir log • F8</button></div></main><div id="toast"></div>
 <script>
 addEventListener('error',e=>{let kind=({TypeError:1,ReferenceError:2,SyntaxError:3,RangeError:4})[e.error?.name]||0;window.chrome?.webview?.postMessage({cmd:'jsError',line:e.lineno||0,col:e.colno||0,kind})});
 addEventListener('unhandledrejection',()=>window.chrome?.webview?.postMessage({cmd:'jsError',kind:5}));
@@ -31,23 +31,23 @@ const act=(cmd,o={})=>post(cmd,{id:selected,...o});
 function toast(text){$('#toast').textContent=text;clearTimeout(toastId);toastId=setTimeout(()=>$('#toast').textContent='',3100)}
 let saveTimer,warmTimer;
 function persistLater(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,250)}
-function persist(){clearTimeout(saveTimer);if(ready&&!priv)post('save',{data:{stars,history:historyRows,prefs,session:prefs.restore?tabs.filter(t=>t.url).map(t=>t.url):[]}})}
-function theme(){let [bg,card]=themes[prefs.theme]||themes.Noite;for(let [key,val] of Object.entries({base:bg,panel:card,accent:prefs.accent}))document.body.style.setProperty('--'+key,val);document.body.classList.toggle('still',!prefs.motion);$('#ai').hidden=!prefs.assistant;$('#private').hidden=!priv}
-function configure(key,v){prefs[key]=v;if(key==='assistant'&&!v&&assistant)chat();theme();post('settings',{prefs});persist();if(key==='accent'||key==='theme')settings()}
+function persist(){clearTimeout(saveTimer);if(ready&&!priv)post('save',{data:{stars,history:historyRows,prefs,session:prefs.clearExit?[]:tabs.filter(t=>t.url||t.prior?.url).map(t=>t.url||t.prior.url),workspace:prefs.clearExit?[]:tabs.filter(t=>t.url||t.prior?.url).map(({pin,group,color})=>({pin,group,color}))}})}
+function theme(){arrange();let [bg,card]=themes[prefs.theme]||themes.Noite;for(let [key,val] of Object.entries({base:bg,panel:card,accent:prefs.accent}))document.body.style.setProperty('--'+key,val);document.body.classList.toggle('still',!prefs.motion);$('#ai').hidden=!prefs.assistant;$('#private').hidden=!priv}
+function configure(key,v){prefs[key]=v;if(key==='assistant'&&!v&&assistant)chat();theme();post('settings',{prefs});layout();persist();if(key==='accent'||key==='theme')settings()}
 function layout(){
  if(!cur())return;
  menuKey.textContent=panel==='menu'?'×':'☰';menuKey.title=panel==='menu'?'Fechar menu (Esc)':'Menu';
  let visible=panel!=='menu'&&cur().type==='web';
  $('#side').hidden=!assistant||!!panel;
  let px=devicePixelRatio;
- post('layout',{active:visible?selected:0-3,top:Math.round(main.getBoundingClientRect().top*px),side:assistant&&!panel?Math.round(Math.min(435,innerWidth*.45)*px):0});
+ $('[title="Dividir janela"]').style.color=split?'var(--accent)':'';post('layout',{left:Math.round(main.getBoundingClientRect().left*px),split:tabs.some(t=>t.id===split&&t.type==='web')?split:0,active:visible?selected:0-3,top:Math.round(main.getBoundingClientRect().top*px),side:assistant&&!panel?Math.round(Math.min(435,innerWidth*.45)*px):0});
  main.style.marginRight=assistant&&!panel?'min(435px,45vw)':'0';
 }
 onresize=layout;
 function tabstrip(){
  let strip=$('#tabs'),left=strip.scrollLeft;
  strip.innerHTML=tabs.map(t=>'<div class="tab '+(t.id===selected?'sel ':'')+(t.sleep?'sleep':'')+'" data-id="'+t.id+'" draggable="true" title="'+esc(t.title||t.url||names[t.type])+'">'+(t.icon?'<img class="favicon" alt="" src="data:image/png;base64,'+t.icon+'">':'<i class="dot"></i>')+'<div class="grow clip">'+esc((t.mute?'∅  ':t.sleep?'☾  ':'')+(t.title||names[t.type]||t.url||'Carregando…'))+'</div><button title="Fechar">×</button></div>').join('');
- strip.scrollLeft=left;
+ decorate();strip.scrollLeft=left;
  let t=cur();if(!t)return;
  $('#installStore').hidden=priv||t.type!=='web'||!/^https:\/\/chromewebstore\.google\.com\/detail\/(?:[^/?#]+\/)?[a-p]{32}\/?(?:[?#].*)?$/.test(t.url||'');
  if(document.activeElement!==addr)addr.value=t.url||'';
@@ -56,18 +56,18 @@ function tabstrip(){
 const strip=$('#tabs');
 strip.onclick=e=>{let id=+e.target.closest('.tab')?.dataset.id;if(id)e.target.tagName==='BUTTON'?closeTab(id):select(id)};
 strip.onauxclick=e=>{let id=+e.target.closest('.tab')?.dataset.id;if(id&&e.button===1)closeTab(id)};
-strip.oncontextmenu=e=>{e.preventDefault();let id=+e.target.closest('.tab')?.dataset.id;if(id){select(id);menu()}};
+strip.oncontextmenu=e=>{e.preventDefault();let id=+e.target.closest('.tab')?.dataset.id;if(id)context(id)};
 strip.onwheel=e=>strip.scrollLeft+=e.deltaY;
 strip.ondragstart=e=>{drag=+e.target.closest('.tab').dataset.id;e.dataTransfer.setData('text/plain',String(drag))};
 strip.ondragover=e=>e.preventDefault();strip.ondrop=e=>{e.preventDefault();let target=+e.target.closest('.tab')?.dataset.id;if(target&&drag){let from=tabs.findIndex(t=>t.id===drag),to=tabs.findIndex(t=>t.id===target);tabs.splice(to,0,tabs.splice(from,1)[0]);tabstrip();persist()}};strip.ondragend=()=>drag=0;
 function add(url='',type='home',show=true){let t={id:++counter,type:url?'web':type,url};tabs.push(t);if(show)select(t.id);return t}
-function select(id){let t=tabs.find(t=>t.id===id);if(!t)return;selected=id;panel='';$('#rail').hidden=true;addr.blur();tabstrip();$('.sel')?.scrollIntoView({block:'nearest',inline:'nearest'});render();if(t.url&&!t.live){t.live=true;act('go',{url:t.url})}if(prefs.restore)persistLater()}
-function closeTab(id){let i=tabs.findIndex(t=>t.id===id);if(i<0)return;let [t]=tabs.splice(i,1);if(t.url){closed.push(t.url);if(closed.length>20)closed.shift()}post('close',{id});if(!tabs.length)add();else if(selected===id)select(tabs[Math.min(i,tabs.length-1)].id);else tabstrip();persist()}
+function select(id){let t=tabs.find(t=>t.id===id);if(!t)return;selected=id;panel='';$('#rail').hidden=true;addr.blur();tabstrip();$('.sel')?.scrollIntoView({block:'nearest',inline:'nearest'});render();if(t.url&&!t.live){t.live=true;act('go',{url:t.url})}persistLater()}
+function closeTab(id){if(split===id)split=0;let i=tabs.findIndex(t=>t.id===id);if(i<0)return;let [t]=tabs.splice(i,1);if(t.url){closed.push(t.url);if(closed.length>20)closed.shift()}post('close',{id});if(!tabs.length)add();else if(selected===id)select(tabs[Math.min(i,tabs.length-1)].id);else{tabstrip();layout()}persist()}
 function page(type){if(priv&&['history','extensions'].includes(type))return toast('Indisponível na janela privada.');let t=tabs.find(t=>t.type===type);if(t)select(t.id);else add('',type)}
 function homeTab(){
  let t=cur();if(!t)return;
- if(t.live){if(t.url){closed.push(t.url);closed=closed.slice(-20)}act('close')}
- tabs[tabs.indexOf(t)]={id:t.id,type:'home',url:''};select(t.id)
+ if(t.type==='home')return;
+ tabs[tabs.indexOf(t)]={id:t.id,type:'home',url:'',prior:t.live?t:null,back:!!t.live,group:t.group,pin:t.pin,color:t.color};select(t.id);persistLater()
 }
 function go(s){
  s=s.trim();if(!s)return;let url;
@@ -75,7 +75,7 @@ function go(s){
  try{let a=new URL(/^https?:/i.test(s)?s:(/^(localhost|127\.|\[::1\])/.test(s)?'http://':'https://')+s);if(a.username||a.password||!['https:','http:'].includes(a.protocol))throw 0;url=a.href}catch{return toast('Confira o endereço.')}}
  else if(/^[a-z]+:\/\//i.test(s)||/^(javascript|data|file|about):/i.test(s))return toast('Use endereços HTTP ou HTTPS.');
  else url='https://www.google.com/search?q='+encodeURIComponent(s.replace(/^\?/,''));
- addr.blur();let t=cur();Object.assign(t,{type:'web',title:'',icon:'',url,live:true});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url});if(prefs.restore)persistLater()
+ addr.blur();let t=cur();Object.assign(t,{prior:null,type:'web',title:'',icon:'',url,live:true});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url});persistLater()
 }
 addr.onkeydown=e=>{if(e.key==='Enter')go(addr.value);if(e.key==='Escape'){addr.blur();tabstrip()}};addr.onfocus=()=>addr.select();
 function favorite(){let {url,title}=cur();if(!url)return;if(priv)return toast('Favoritos privados não são salvos.');let i=stars.findIndex(s=>s.url===url);if(i<0)stars.unshift({url,title,date:Date.now()});else stars.splice(i,1);tabstrip();persist();toast(i<0?'Favorito salvo':'Favorito removido')}
@@ -85,15 +85,17 @@ function render(){
  if(cur().type==='home'&&!priv&&prefs.warm)warmTimer=setTimeout(()=>{if(cur()?.type==='home'&&!panel&&prefs.warm)post('warm')},90);
  main.innerHTML='';main.scrollTop=0;limit=80;
  const type=cur().type;
- if(type==='home'){
- main.innerHTML=`<div id="home"><section><img class="logo" src="${logo}"><h1>Alysson's Browser</h1><div id="search" class="row"><span style="font-size:22px;color:var(--muted)">⌕</span><input autocomplete="off" class="grow" placeholder="Pesquisar no Google ou digitar endereço" id="query"><button onclick="go($('#query').value)">→</button></div><div class="row" id="links"><button onclick="go('https://www.google.com/')">Google</button><button onclick="go('https://www.youtube.com/')">YouTube</button><button onclick="go('mail.google.com')">Gmail</button><button onclick="page('stars')">☆　Favoritos</button></div><small>${priv?'Sessão privada　•　Downloads permanecem no computador':'Ctrl + L　 Endereço　　 Ctrl + T　 Nova aba'}</small></section><footer><button class="soft" onclick="page('settings')">Personalizar</button></footer></div>`;
- if(wall)$('#home').style.background='linear-gradient(#070c16a1,#070c16ad),url("'+wall+'") center / cover';
+ if(type==='crash'){
+ main.innerHTML='<section class="page"><h2>A aba parou de responder</h2><p>O processo da página foi encerrado.</p><button class="primary" onclick="retry()">Recarregar</button></section>'
+ }else if(type==='home'){
+ main.innerHTML=`<div id="home"><section><img class="logo" src="${logo}"><h1>Aether Browser</h1><div id="search" class="row"><span style="font-size:22px;color:var(--muted)">⌕</span><input autocomplete="off" class="grow" placeholder="Pesquisar no Google ou digitar endereço" id="query"><button onclick="go($('#query').value)">→</button></div><div class="row" id="links"><button onclick="go('https://www.google.com/')">Google</button><button onclick="go('https://www.youtube.com/')">YouTube</button><button onclick="go('mail.google.com')">Gmail</button><button onclick="page('stars')">☆　Favoritos</button></div><small>${priv?'Sessão privada　•　Downloads permanecem no computador':'Ctrl + L　 Endereço　　 Ctrl + T　 Nova aba'}</small></section><footer><button class="soft" onclick="page('settings')">Personalizar</button></footer></div>`;
+ homeExtras();if(wall)$('#home').style.background='linear-gradient(#070c16a1,#070c16ad),url("'+wall+'") center / cover';
  $('#query').onkeydown=e=>{if(e.key==='Enter')go(e.target.value)};post('focus');$('#query').focus();
  }else if(type==='settings')settings();else if(type==='about')about();
  else if(type!=='web'){
  let job=type==='jobs',ex=type==='extensions';
- main.innerHTML=`<section class="page"><h2>${names[type]}</h2><div class="sub">${job?'Transferências desta janela':ex?'Extensões locais · Manifest V3':'Filtre os registros por endereço, título ou data.'}</div>${job?downloadPreferences():''}${ex?`<section class="store"><h3>Obter mais extensões</h3><div class="row" style="flex-wrap:wrap"><button class="soft" onclick="catalog(0)">Chrome Web Store ↗</button><button class="soft" onclick="catalog(1)">Opera Add-ons ↗</button><button class="soft" onclick="catalog(2)">Microsoft Edge Add-ons ↗</button></div><p class="sub">Na página de uma extensão da Chrome Web Store, use Instalar extensão na barra do navegador e confira as permissões. O pacote é descartado após a extração. Para outras lojas, importe um CRX, NEX ou ZIP confiável. A compatibilidade depende do WebView2.</p></section>`:''}<div class="space"></div><div class="row"><input id="filter" class="grow" placeholder="Filtrar por nome ou endereço">${ex?'<button class="primary" onclick="post(\'add\')">Adicionar pasta</button><button class="primary" onclick="post(&quot;add&quot;,{archive:true})">Importar arquivo</button>':job?'<select id="period"><option>Todos</option><option>Baixando</option><option>Concluído</option><option>Pausado</option><option>Interrompido</option><option>Cancelado</option><option>Bloqueado</option></select>':'<select id="period"><option>Qualquer data</option><option>Hoje</option><option>Últimos 7 dias</option></select>'}${type==='history'?'<button class="soft" onclick="clearHistory()">Limpar histórico</button>':''}</div><div id="items"></div></section>`;
- $('#filter').oninput=items;if($('#period'))$('#period').onchange=items;if(ex)post('extensions');if(job)post('jobs');items();
+ main.innerHTML=`<section class="page"><h2>${names[type]}</h2><div class="sub">${job?'Transferências e arquivos recentes':ex?'Extensões locais · Manifest V3':'Filtre os registros por endereço, título ou data.'}</div>${job?downloadPreferences()+'<button class="soft" onclick="eraseJobs()">Limpar lista concluída</button>':''}${ex?`<section class="store"><h3>Obter mais extensões</h3><div class="row" style="flex-wrap:wrap"><button class="soft" onclick="catalog(0)">Chrome Web Store ↗</button><button class="soft" onclick="catalog(1)">Opera Add-ons ↗</button><button class="soft" onclick="catalog(2)">Microsoft Edge Add-ons ↗</button></div><p class="sub">Na página de uma extensão da Chrome Web Store, use Instalar extensão na barra do navegador e confira as permissões. O pacote é descartado após a extração. Para outras lojas, importe um CRX, NEX ou ZIP confiável. A compatibilidade depende do WebView2.</p></section>`:''}<div class="space"></div><div class="row"><input id="filter" class="grow" placeholder="Filtrar por nome ou endereço">${ex?'<button class="primary" onclick="post(\'add\')">Adicionar pasta</button><button class="primary" onclick="post(&quot;add&quot;,{archive:true})">Importar arquivo</button>':job?'<select id="period"><option>Todos</option><option>Baixando</option><option>Concluído</option><option>Pausado</option><option>Interrompido</option><option>Cancelado</option><option>Bloqueado</option></select>':'<select id="period"><option>Qualquer data</option><option>Hoje</option><option>Últimos 7 dias</option></select>'}${type==='history'?'<button class="soft" onclick="clearHistory()">Limpar histórico</button>':''}</div><section id="persistFiles"></section><div id="items"></div></section>`;
+ $('#filter').oninput=items;if($('#period'))$('#period').onchange=items;if(ex)post('extensions');if(job){post("jobs");post("background")};items();
  }
  layout()
 }
@@ -115,6 +117,8 @@ function items(){
  b=btn(s.on?'Desativar':'Ativar','extension('+i+',false)')+btn('Remover','extension('+i+',true)');
  }else if(type==='jobs'){
  let id=s.id;
+ if(s.state==='Concluído'&&!s.extension)b+=btn('Abrir arquivo','job('+id+',5)')+btn('SHA-256','job('+id+',6)');
+ if(id<0&&s.state==='Interrompido'&&s.url?.startsWith('https://'))b+=btn('Baixar novamente','add(jobs['+i+'].url)');
  a='<strong>'+esc(s.path.split(/[\\/]/).pop())+'</strong><small>'+esc(s.state)+'　'+mb(s.n)+(s.total>0?' de '+mb(s.total):'')+(s.rate?'　'+mb(s.rate)+'/s'+(s.total>s.n?'　≈ '+Math.ceil((s.total-s.n)/s.rate)+' s':''):'')+'　'+esc(s.date)+'</small>'+(s.total>0?'<progress value="'+s.n+'" max="'+s.total+'"></progress>':'')+'<small class="clip">'+esc(s.url)+'</small><small>'+esc(s.path)+'</small>';
  if(s.detail)a+='<small style="white-space:normal;overflow-wrap:anywhere;color:var(--accent)">'+esc(s.detail)+' · WebView2 '+esc(String(s.reason))+'</small>';
  if(s.extension)b+=btn('Instalar extensão','job('+id+',4)');if(s.state==='Baixando')b+=btn('Pausar','job('+id+',0)');if(s.can)b+=btn('Retomar','job('+id+',1)');if(s.can||s.state==='Baixando')b+=btn('Cancelar','job('+id+',2)');if(!s.extension&&s.state!=='Bloqueado')b+=btn('Pasta','job('+id+',3)');
@@ -128,7 +132,7 @@ function items(){
 }
 function entry(i,k){let list=cur().type==='stars'?stars:historyRows,s=list[i];if(!k)add(s.url);else if(k===1)post('copy',{url:s.url});else{list.splice(i,1);items();persist()}}
 function extension(i,remove){if(!remove||confirm('Remover esta extensão?'))post('ext',{key:ext[i].id,on:!ext[i].on,remove})}
-function job(id,k){post('job',{id,act:['pause','resume','cancel','folder','extension'][k]})}
+function job(id,k){post('job',{id,act:['pause','resume','cancel','folder','extension','open','hash'][k]})}
 let announcedBuild=0;
 let update={state:'idle',repo:'',current:{version:'',notes:[]}},menuKey=$('#menuKey');
 function about(){
@@ -136,7 +140,7 @@ function about(){
  const statuses={empty:'Nenhuma atualização publicada.',checking:'Verificando atualizações…',current:'O navegador está atualizado.',available:'Atualização disponível',error:'Não foi possível verificar ou instalar a atualização. Confira a conexão e a assinatura do pacote.',downloading:'Recebendo e verificando os arquivos do navegador…',changed:'Atualização concluída.'};
  const pending=state==='available'&&offer;
  let info=pending?offer:current;
- main.innerHTML=`<section class="page about"><div class="row"><img width="62" src="${logo}"><div><h2>Alysson's Browser</h2><small>Windows x64 · WebView2 · ${esc(current.version)} · Compilação ${esc(String(current.build||""))}</small></div></div>
+ main.innerHTML=`<section class="page about"><div class="row"><img width="62" src="${logo}"><div><h2>Aether Browser</h2><small>Windows x64 · WebView2 · ${esc(current.version)} · Compilação ${esc(String(current.build||""))}</small></div></div>
  <h3>Atualizações</h3>
  <div class="tile"><div class="grow"><strong>${esc(statuses[state]||(repo?'Canal estável · GitHub Releases':'Canal não configurado'))}</strong><small>${repo?esc(repo):'Para receber atualizações, selecione o arquivo canal.json fornecido pelo editor.'}</small></div>
  ${priv?'':pending?`<button class="primary" onclick="if(confirm('Atualizar e reiniciar agora? Salve os formulários abertos antes de continuar.'))post('applyUpdate')">Atualizar e reiniciar</button>`:repo?`<button onclick="post('checkUpdate')" ${['checking','downloading'].includes(state)?'disabled':''}>Verificar agora</button>`:`<button onclick="post('channel')">Selecionar canal</button>`}</div>
@@ -157,7 +161,37 @@ function settings(){
  <div class="line">Destaque <div class="row">${['#6fe4d1','#91bfff','#bda3ff','#ffabcb','#ffbe8f','#cbea83'].map(c=>`<button aria-label="${c}" class="swatch ${prefs.accent===c?'on':''}" style="background:${c}" onclick="configure('accent','${c}')"></button>`).join('')}</div></div>
  ${priv?'':`<div class="line">Papel de parede <div><button onclick="post('wall')">Escolher imagem</button> <button onclick="post('resetwall')">Remover</button></div></div>`}
  ${check('motion','Animações breves','Transições ao abrir a página inicial e as configurações.')}
- <h3>Downloads</h3>${downloadPreferences()}
+  ${check('vertical','Abas verticais','Botão direito para fixar, agrupar ou duplicar.')}
+ ${check('dock','Barra lateral','Acesso rápido aos serviços selecionados.')}
+ <details><summary>Serviços da barra lateral</summary>${Object.keys(services).map(k=>'<label>'+k+'<input type="checkbox" '+(prefs[k]!==false?'checked':'')+' onchange="configure(&quot;'+k+'&quot;,this.checked)"></label>').join('')}</details>
+ ${check('gradient','Fundo em degradê','Usa a cor de destaque na nova aba.')}
+ <div class="line">Cor personalizada<input type="color" value="${esc(prefs.accent)}" onchange="configure('accent',this.value)"></div>
+ ${check('clock','Relógio','Horário local na página inicial.')}
+ ${check('shortcuts','Favoritos como atalhos','Mostra os cinco primeiros na nova aba.')}
+ <div class="line">Clima opcional · envia a cidade ao Open-Meteo <input maxlength="70" placeholder="Cidade ou deixe vazio" value="${esc(prefs.city)}" onchange="configure('city',this.value)"></div>
+ <h3>Sistema</h3>
+ <div class="line">Navegador padrão <button onclick="post('defaults')">Escolher no Windows</button></div>
+ ${check('game','Modo jogo','Suspende abas ociosas mais cedo em jogos Direct3D em tela cheia.')}
+ ${check('battery','Economia na bateria','Com a suspensão ativa, reduz a espera para um minuto.')}
+ ${check('connect','Antecipar conexões','Conecta a dois domínios HTTPS frequentes na página inicial.')}
+ <details><summary onclick="post('tasks')">Processos do WebView2 e memória em uso</summary><div id="processes"></div><button class="soft" onclick="post('tasks')">Atualizar dados</button></details>
+ <h3>Aether Shield</h3>
+ ${check('shield','Bloquear anúncios e rastreadores','Filtra requisições de terceiros por domínio. Recarregue o site após alterar.')}
+ <div id="stats" class="sub"></div>
+ <details><summary>Filtros e exceções</summary>
+ <p>Domínios adicionais a bloquear, um por linha</p><textarea onchange="configure('filters',this.value)">${esc(prefs.filters)}</textarea>
+ <p>Desativar o bloqueador nestes sites</p><textarea onchange="configure('allow',this.value)">${esc(prefs.allow)}</textarea></details>
+ <details><summary>Permissões e cookies por site</summary><div class="line"><input id="domain" placeholder="exemplo.com" list="domains"><datalist id="domains">${Object.keys(prefs.sites||{}).map(h=>'<option value="'+esc(h)+'">').join('')}</datalist><button onclick="siteEdit()">Editar domínio</button></div><div id="siteOptions"></div><small>Para permissões anteriores, redefina as permissões abaixo.</small></details>
+ <div class="line">DNS seguro do sistema <button onclick="post('dns')">Abrir rede do Windows</button></div>
+ ${priv?'':check('passwords','Oferecer salvamento de senhas','O WebView2 gerencia as credenciais. Desativar mantém as senhas existentes.')}
+ <div class="line">Credenciais salvas <button onclick="post('clear',{kind:'passwords'})">Excluir senhas</button></div>
+ ${priv?"":check("extUpdates","Atualizar extensões compatíveis","Consulta diariamente a Chrome Web Store para extensões instaladas pelo Aether. Aplica pacotes assinados com as mesmas permissões ao reabrir.")}
+ <h3>Transferências</h3>
+ ${check('sortFiles','Organizar por tipo','Sugere subpastas como Imagens e Documentos.')}
+ ${check('notify','Notificações de conclusão','Avisa pelo Windows quando o navegador estiver em segundo plano.')}
+ <div class="line">Downloads simultâneos · quando for possível pausar ${options('queue',[1,2,3,5,10],' arquivos')}</div>
+ <div class="line">Limite por aba, incluindo a navegação · 0 desativa ${options('limit',[0,256,512,1024,2048,5120,10240],' KB/s')}</div>
+<h3>Downloads</h3>${downloadPreferences()}
  <h3>Navegação</h3><div class="line">Zoom padrão ${options('zoom',[75,90,100,110,125,150,175,200],'%')}</div>
  ${priv?'':check('restore','Restaurar abas ao iniciar','As abas anteriores só carregam quando selecionadas.')}
  ${priv?'':check('warm','Preparar a próxima navegação','Na página inicial, mantém uma aba vazia pronta por até um minuto, sem abrir sites.')}
@@ -178,6 +212,7 @@ function settings(){
  ${priv?'':`<div class="line">Sobre o navegador <button onclick="page('about')">Versão e atualizações</button></div>`}
  <h3>Assistente</h3>${check('assistant','Mostrar botão do ChatGPT','Abre o serviço em um painel separado, sob demanda.')}
  </section>`
+ post('tasks')
 }
 function quick(type){
  if(priv&&type==='history')return toast('O histórico está desativado.');
@@ -208,16 +243,23 @@ function menu(){
  layout();main.scrollTop=0;post('focus')
 }
 function reopen(){if(closed.length)add(closed.pop());else toast('Nenhuma aba fechada.')}
+/*AETHER*/
+function eraseJobs(){if(confirm('Remover os registros encerrados? Os arquivos serão mantidos.'))post('eraseJobs')}
 function shortcut(k,shift){
- switch(k){case 76:post('focus');addr.focus();addr.select();break;case 84:shift?reopen():add();break;case 87:closeTab(selected);break;case 68:favorite();break;case 72:quick('history');break;case 74:quick('jobs');break;case 66:quick('stars');break;case 78:post('private');break;case 37:act('back');break;case 39:act('next');break;case 116:act('reload');break;case 9:select(tabs[(tabs.indexOf(cur())+(shift?-1:1)+tabs.length)%tabs.length].id)}
+ if(k>=49&&k<=57){let t=k===57?tabs.at(-1):tabs[k-49];if(t)select(t.id);return}
+ if(k===33||k===34)return shortcut(9,k===33);
+ switch(k){case 76:post('focus');addr.focus();addr.select();break;case 84:shift?reopen():add();break;case 87:closeTab(selected);break;case 68:favorite();break;case 72:quick('history');break;case 74:quick('jobs');break;case 66:quick('stars');break;case 78:post('private');break;case 37:backHome();break;case 39:act('next');break;case 116:act('reload');break;case 9:select(tabs[(tabs.indexOf(cur())+(shift?-1:1)+tabs.length)%tabs.length].id)}
 }
-onkeydown=e=>{if(e.key==='Escape'&&panel)select(selected)};
+onkeydown=e=>{if(e.ctrlKey&&[33,34,49,50,51,52,53,54,55,56,57].includes(e.keyCode)){e.preventDefault();shortcut(e.keyCode)}if(e.key==='Escape'&&panel)select(selected)};
 bridge.addEventListener('message',({data:m})=>{
- if(m.event==='init'){
+ extraEvent(m);if(m.event==='init'){
  priv=m.priv;let d=m.data;
- prefs={accent:'#6fe4d1',theme:'Noite',motion:true,askDownload:true,warm:true,restore:false,eco:true,minutes:5,zoom:100,strict:false,assistant:false,...d.prefs};
+ prefs={gradient:true,shield:true,game:true,battery:true,clock:true,notify:true,queue:3,limit:0,accent:'#6fe4d1',theme:'Noite',motion:true,askDownload:true,warm:true,restore:false,eco:true,minutes:5,zoom:100,strict:false,assistant:false,...d.prefs};
  stars=Array.isArray(d.stars)?d.stars.filter(v=>v&&typeof v.url==='string'):[];historyRows=Array.isArray(d.history)?d.history.filter(v=>v&&typeof v.url==='string'):[];d.session=Array.isArray(d.session)?d.session.filter(u=>typeof u==='string'&&/^https?:/i.test(u)):[];theme();
- if(!priv&&prefs.restore&&d.session?.length){d.session.forEach(u=>add(u,'web',false));select(tabs[0].id)}else add();
+ if(!priv&&d.session.length&&(prefs.restore||m.unclean||d.workspace?.some(w=>w?.pin))){
+ d.session.forEach((u,i)=>{let w=d.workspace?.[i]||{};if(w.pin||prefs.restore||m.unclean)Object.assign(add(u,'web',false),{pin:!!w.pin,group:String(w.group||''),color:w.color})})}
+ if(m.incoming)add(m.incoming);else if(tabs.length)select(tabs[0].id);else add();
+ if(m.recovered||m.unclean)toast(m.recovered?'Perfil recuperado da cópia de segurança.':'Sessão recuperada após encerramento inesperado.');
  ready=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{
  if(document.querySelector('.sel')&&addr && addr.getBoundingClientRect().height>0 && (cur().type==='web'||document.getElementById('query'))){
  post('painted',{width:innerWidth,height:innerHeight})
@@ -260,7 +302,7 @@ bridge.addEventListener('message',({data:m})=>{
  historyRows.unshift({url:m.url,title:m.title.slice(0,200),date:Date.now()});historyRows.length=Math.min(historyRows.length,2000);
  if(cur().type==='history'&&!panel)items()
  }
- if((prefs.restore&&prev!==t.url)||m.visit)persistLater();tabstrip()
+ if(historyRows[0]?.url===t.url&&t.title)historyRows[0].title=t.title.slice(0,200);if(prev!==t.url||m.visit)persistLater();tabstrip()
  }
  if(m.event==='jobs'){
  jobs=m.items;if(cur().type==='jobs'&&panel!=='menu')items();

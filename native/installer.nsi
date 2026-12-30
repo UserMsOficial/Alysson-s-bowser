@@ -4,21 +4,27 @@ Unicode True
 !include "nsDialogs.nsh"
 !include "x64.nsh"
 !include "WinMessages.nsh"
-!define BRAND "Alysson's Browser"
+!define BRAND "Aether Browser"
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AlyssonBrowser"
 Name "${BRAND}"
+VIProductVersion "1.0.0.10105"
+VIAddVersionKey "ProductName" "Aether Browser"
+VIAddVersionKey "FileDescription" "Aether Browser • Instalação"
+VIAddVersionKey "FileVersion" "Beta 1.0"
+VIAddVersionKey "ProductVersion" "Beta 1.0"
+VIAddVersionKey "LegalCopyright" "Aether Browser"
 Caption "${BRAND}    •    Instalação"
 OutFile "../build/Alysson_Setup.exe"
 Icon "app.ico"
 UninstallIcon "app.ico"
-InstallDir "$LOCALAPPDATA\Programs\Alysson Browser"
+InstallDir "$LOCALAPPDATA\Programs\Aether Browser"
 InstallDirRegKey HKCU "${KEY}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ManifestDPIAware true
 XPStyle on
 SetFont "Segoe UI" 10
-BrandingText "Alysson's Browser    /    Windows x64"
+BrandingText "Aether Browser    /    Windows x64"
 InstallColors E9F5FF 121926
 ShowInstDetails nevershow
 AutoCloseWindow false
@@ -74,11 +80,11 @@ Function welcome
  Pop $0
  SendMessage $0 ${WM_SETFONT} $font 1
  SetCtlColors $0 F1F5FF 101620
- ${NSD_CreateLabel} 38u 25u 252u 13u "WINDOWS  ·  64 BITS"
+ ${NSD_CreateLabel} 38u 25u 252u 13u "Beta 1.0  ·  Windows x64"
  Pop $0
  SendMessage $0 ${WM_SETFONT} $small 1
  SetCtlColors $0 77EAD3 101620
- ${NSD_CreateLabel} 6u 44u 285u 32u "Navegação por abas, perfis privados e controles de privacidade. A suspensão de abas inativas reduz a atividade em segundo plano."
+ ${NSD_CreateLabel} 6u 44u 285u 32u "Abas verticais, bloqueio de rastreadores e downloads organizados. A suspensão de abas inativas ajuda a poupar memória e bateria."
  Pop $0
  SetCtlColors $0 D1DCEC 101620
  ${NSD_CreateLabel} 6u 79u 278u 12u "Local da instalação"
@@ -108,7 +114,7 @@ Function browse
  nsDialogs::SelectFolderDialog "Escolher pasta" "$dest"
  Pop $0
  ${If} $0 != error
- ${NSD_SetText} $field "$0\Alysson Browser"
+ ${NSD_SetText} $field "$0\Aether Browser"
  ${EndIf}
 FunctionEnd
 Function leave
@@ -120,10 +126,10 @@ Function leave
  MessageBox MB_ICONSTOP "Escolha uma pasta válida de até 215 caracteres."
  Abort
  ${EndIf}
- IfFileExists "$INSTDIR\Alysson.exe" 0 ok
+ IfFileExists "$INSTDIR\Aether.exe" 0 ok
  ReadRegStr $0 HKCU "${KEY}" "InstallLocation"
  ${If} $0 != $INSTDIR
- MessageBox MB_ICONSTOP "Já existe um Alysson.exe nessa pasta. Escolha outra pasta."
+ MessageBox MB_ICONSTOP "Já existe um Aether.exe nessa pasta. Escolha outra pasta."
  Abort
  ${EndIf}
  ok:
@@ -160,16 +166,16 @@ Section
   Sleep 500
   IntOp $R2 $R2 + 1
   ClearErrors
-  FileOpen $0 "$INSTDIR\Alysson.exe" a
+  FileOpen $0 "$INSTDIR\Aether.exe" a
   IfErrors stillBusy
   FileClose $0
   Goto installFiles
   stillBusy:
   IntCmp $R2 40 appBusy waitExit appBusy
  ${EndIf}
- IfFileExists "$INSTDIR\Alysson.exe" 0 installFiles
+ IfFileExists "$INSTDIR\Aether.exe" 0 installFiles
  ClearErrors
- FileOpen $0 "$INSTDIR\Alysson.exe" a
+ FileOpen $0 "$INSTDIR\Aether.exe" a
  IfErrors appBusy
  FileClose $0
  Goto installFiles
@@ -180,7 +186,7 @@ Section
  SetOutPath "$INSTDIR"
  SetOverwrite on
  File /oname=Manutencao.exe "../build/Alysson.exe"
- File "../build/Alysson.exe"
+ File /oname=Aether.exe "../build/Alysson.exe"
  File "../build/WebView2Loader.dll"
  File "WebView2-LICENSE.txt"
  File "WebView2-NOTICE.txt"
@@ -191,18 +197,29 @@ Section
  !endif
  WriteUninstaller "$INSTDIR\Desinstalar.exe"
  Delete "$SMPROGRAMS\Alysson - Recuperacao.lnk"
- CreateShortcut "$SMPROGRAMS\${BRAND}.lnk" "$INSTDIR\Alysson.exe"
+ CreateShortcut "$SMPROGRAMS\${BRAND}.lnk" "$INSTDIR\Aether.exe"
  ${If} $makeLink == 1
- CreateShortcut "$DESKTOP\${BRAND}.lnk" "$INSTDIR\Alysson.exe"
+ CreateShortcut "$DESKTOP\${BRAND}.lnk" "$INSTDIR\Aether.exe"
  ${EndIf}
+ Delete "$SMPROGRAMS\Alysson's Browser.lnk"
+ Delete "$DESKTOP\Alysson's Browser.lnk"
+ WriteRegStr HKCU "${KEY}" "DisplayVersion" "Beta 1.0"
+ WriteRegStr HKCU "Software\Classes\AetherHTML" "" "Aether Browser HTML"
+ WriteRegStr HKCU "Software\Classes\AetherHTML" "URL Protocol" ""
+ WriteRegStr HKCU "Software\Classes\AetherHTML\shell\open\command" "" '"$INSTDIR\Aether.exe" "%1"'
+ WriteRegStr HKCU "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities" "ApplicationName" "Aether Browser"
+ WriteRegStr HKCU "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities" "ApplicationDescription" "Navegador da Web"
+ WriteRegStr HKCU "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities\URLAssociations" "http" "AetherHTML"
+ WriteRegStr HKCU "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities\URLAssociations" "https" "AetherHTML"
+ WriteRegStr HKCU "Software\RegisteredApplications" "Aether Browser" "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities"
  WriteRegStr HKCU "${KEY}" "DisplayName" "${BRAND}"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
- WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Alysson.exe"
+ WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Aether.exe"
  WriteRegStr HKCU "${KEY}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'
  WriteRegDWORD HKCU "${KEY}" "NoModify" 1
  WriteRegDWORD HKCU "${KEY}" "NoRepair" 1
  ${If} $upgrading == 1
- Exec '"$INSTDIR\Alysson.exe"'
+ Exec '"$INSTDIR\Aether.exe"'
  ${EndIf}
 SectionEnd
 Function finish
@@ -228,7 +245,7 @@ Function endPage
  ${If} $launch != ""
  ${NSD_GetState} $launch $0
  ${If} $0 == 1
- Exec '"$INSTDIR\Alysson.exe"'
+ Exec '"$INSTDIR\Aether.exe"'
  ${EndIf}
  ${EndIf}
 FunctionEnd
@@ -237,7 +254,7 @@ Section "Uninstall"
  Delete "$DESKTOP\${BRAND}.lnk"
  Delete "$SMPROGRAMS\Alysson - Recuperacao.lnk"
  Delete "$SMPROGRAMS\${BRAND}.lnk"
- Delete "$INSTDIR\Alysson.exe"
+ Delete "$INSTDIR\Aether.exe"
  Delete "$INSTDIR\Manutencao.exe"
  Delete "$INSTDIR\WebView2Loader.dll"
  Delete "$INSTDIR\WebView2-LICENSE.txt"
@@ -247,5 +264,8 @@ Section "Uninstall"
  Delete "$INSTDIR\canal.json"
  Delete "$INSTDIR\Desinstalar.exe"
  RMDir "$INSTDIR"
+ DeleteRegValue HKCU "Software\RegisteredApplications" "Aether Browser"
+ DeleteRegKey HKCU "Software\Clients\StartMenuInternet\AetherBrowser"
+ DeleteRegKey HKCU "Software\Classes\AetherHTML"
  DeleteRegKey HKCU "${KEY}"
 SectionEnd

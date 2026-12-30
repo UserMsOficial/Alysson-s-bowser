@@ -15,7 +15,7 @@ struct TempFile{
 fs::path uniquePath(const fs::path& dir){
  string random(16,0);
  require(!BCryptGenRandom(nullptr,(PUCHAR)random.data(),16,BCRYPT_USE_SYSTEM_PREFERRED_RNG));
- return dir/wide("alysson-"+hex(random)+".tmp");
+ return dir/wide("aether-"+hex(random)+".tmp");
 }
 bool writeNew(const fs::path& path,const string& bytes){
  HANDLE h=CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
@@ -33,7 +33,7 @@ bool protectedLocation(const fs::path& dir){
  PWSTR p=nullptr;if(FAILED(SHGetKnownFolderPath(FOLDERID_ProgramFiles,0,nullptr,&p)))return false;
  fs::path allowed=fs::path(p)/L"Alysson Browser";CoTaskMemFree(p);
  auto attr=GetFileAttributesW(dir.c_str());
- return !_wcsicmp(allowed.c_str(),dir.c_str())&&attr!=INVALID_FILE_ATTRIBUTES&&!(attr&FILE_ATTRIBUTE_REPARSE_POINT);
+ return (!_wcsicmp(allowed.c_str(),dir.c_str())||!_wcsicmp((allowed.parent_path()/L"Aether Browser").c_str(),dir.c_str()))&&attr!=INVALID_FILE_ATTRIBUTES&&!(attr&FILE_ATTRIBUTE_REPARSE_POINT);
 }
 bool elevate(const fs::path& helper,int build){
  if(!protectedLocation(helper.parent_path()))return false;
@@ -62,6 +62,7 @@ bool replaceApp(const fs::path& target,const string& bytes,const string& hash,Te
 int maintain(const wstring& args,bool admin){
  wchar_t path[32768]{};GetModuleFileNameW(nullptr,path,32768);
  fs::path helper(path),dir=helper.parent_path(),target=dir/L"Alysson.exe";
+ if(GetFileAttributesW((dir/L"Aether.exe").c_str())!=INVALID_FILE_ATTRIBUTES)target=dir/L"Aether.exe";
  if(_wcsicmp(helper.filename().c_str(),L"Manutencao.exe"))return 1;
  bool restart=false;fs::path cache;
  try{

@@ -2,3 +2,25 @@
 1 24 "app.manifest"
 101 RCDATA "packed.html"
 102 RCDATA "release.json"
+1 VERSIONINFO
+FILEVERSION 1,0,0,10105
+PRODUCTVERSION 1,0,0,10105
+FILEOS 0x40004
+FILETYPE 1
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "041604B0"
+  BEGIN
+   VALUE "FileDescription", "Aether Browser\0"
+   VALUE "ProductName", "Aether Browser\0"
+   VALUE "FileVersion", "Beta 1.0\0"
+   VALUE "ProductVersion", "Beta 1.0\0"
+   VALUE "OriginalFilename", "Aether.exe\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x416, 1200
+ END
+END

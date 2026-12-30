@@ -24,7 +24,7 @@ bool checkSignature(string_view key,string_view sig,string_view pre,string_view 
 }
 string fetch(const string& id){
  require(id.size()==32&&id.find_first_not_of("abcdefghijklmnop")==string::npos);
- Internet session{WinHttpOpen(L"AlyssonBrowser",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
+ Internet session{WinHttpOpen(L"AetherBrowser",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
  require(session.h);WinHttpSetTimeouts(session.h,10000,10000,12000,30000);
  wstring host=L"clients2.google.com",path=wide("/service/update2/crx?response=redirect&prodversion=145.0.0.0&acceptformat=crx3&x=id%3D"+id+"%26uc");
  for(int pass=0;pass<4;++pass){
@@ -61,6 +61,7 @@ void state(bool active,string message){
 void start(string page){
  auto id=crx3::listing(page);
  if(priv||recovery||!profile||running||id.empty())return;
+ if(duplicate("",id)){toast("Esta extensão já está instalada ou em instalação.");return;}
  state(true,"Baixando extensão da Chrome Web Store…");
  thread([id]{
   string why="A loja não entregou o pacote. Tente novamente mais tarde.";

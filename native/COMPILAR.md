@@ -1,4 +1,4 @@
-# Alysson's Browser
+# Aether Browser Beta 1.0
 
 Aplicativo Win32 em C++20 com WebView2. A interface local usa HTML, CSS e JavaScript embutidos em um recurso do executável. Não há dependência de Python. A interface recebe comandos somente do controle interno, que usa uma rota interna reservada. As páginas da web usam controles separados com mensagens desativadas. O painel do ChatGPT possui perfil separado e é criado sob demanda.
 
@@ -14,6 +14,6 @@ Em Windows x64, teste o instalador com e sem o runtime, a pasta escolhida, o ata
 
 ## Diagnóstico da abertura
 
-A tela principal é atendida em memória pelo WebResourceRequested do controle de interface, no endereço reservado https://alysson.invalid/index.html. O conteúdo vem do recurso 101 e não exige um servidor externo. O host recebe confirmações separadas do JavaScript e da montagem visual. Um temporizador nativo de 15 segundos funciona mesmo sem a interface web. O parâmetro --recovery usa controles Win32, diretório WebView2 separado e modo privado, sem carregar a interface HTML.
+A tela principal é atendida em memória pelo WebResourceRequested do controle de interface, no endereço reservado https://aether.invalid/index.html. O conteúdo vem do recurso 101 e não exige um servidor externo. O host recebe confirmações separadas do JavaScript e da montagem visual. Um temporizador nativo de 15 segundos funciona mesmo sem a interface web. O parâmetro --recovery usa controles Win32, diretório WebView2 separado e modo privado, sem carregar a interface HTML.
 
 Para simular a comunicação do host, execute node native/diagnostico.cjs com CHROME apontando para Chromium e Playwright disponível. A suíte cobre os cenários normal, privado, restauração, sessão malformada e mensagem de inicialização ausente. Verifique também em Windows a abertura de logs.txt com F8 e o atalho de recuperação. O teste de Chromium não executa os callbacks COM.

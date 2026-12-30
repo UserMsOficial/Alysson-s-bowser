@@ -1,1 +1,18 @@
-{"build":10104,"version":"1.1.0","notes":["Links que abrem em outra aba preservam o pedido original, inclusive formulários e arquivos gerados pelo site.","Quando a Chrome Web Store interrompe uma transferência por erro de rede, o Alysson oferece a instalação verificada da extensão.","O painel de downloads diferencia cancelamentos, interrupções e bloqueios de segurança. Arquivos com o mesmo nome são preservados."]}
+{
+ "build":10105,
+ "version":"Beta 1.0",
+ "notes":[
+  "Aether Browser estreia com um novo instalador. O perfil e o canal de atualizações são mantidos.",
+  "Abas verticais, grupos coloridos, fixação, duplicação e tela dividida. Use o botão direito, Ctrl+1 a 9 ou Ctrl+Page Up e Page Down.",
+  "Barra lateral configurável, relógio, favoritos, clima opcional, temas, cores e degradê.",
+  "Sugestões locais de favoritos e histórico, botão Início com Voltar e registro de navegação em páginas dinâmicas.",
+  "Abra links de outros aplicativos e escolha o Aether como navegador padrão nas configurações do Windows.",
+  "Cópia de segurança do perfil, restauração após falhas, recarga de abas com erro e diagnóstico de processos.",
+  "Suspensão por pressão de memória, modo jogo, economia de bateria, restauração sob demanda e pré-conexão opcional.",
+  "Aether Shield bloqueia domínios de anúncios e rastreamento, com estatísticas, filtros próprios e exceções.",
+  "Controles de permissões e cookies por site, senhas opcionais do WebView2, verificação de reputação e acesso ao DNS do Windows.",
+  "Downloads com histórico, abertura de arquivos, fila, aviso de conclusão, tempo estimado, pastas por tipo, SHA-256 e limite de rede por aba.",
+  "Adicionar link em Downloads usa o BITS do Windows para retomar arquivos públicos compatíveis depois de reiniciar.",
+  "Extensões duplicadas geram aviso. Atualizações opcionais de pacotes verificados da Chrome Web Store mantêm as permissões."
+ ]
+}

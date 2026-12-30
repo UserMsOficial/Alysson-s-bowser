@@ -13,7 +13,7 @@ struct Internet {
 };
 void require(bool ok){if(!ok)throw runtime_error("update");}
 string get(const string &repo,const string& asset,size_t maxBytes,bool api=false){
- Internet session{WinHttpOpen(L"AlyssonBrowser",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
+ Internet session{WinHttpOpen(L"AetherBrowser",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
  require(session.h);WinHttpSetTimeouts(session.h,8000,8000,10000,18000);
  Internet server{WinHttpConnect(session.h,api?L"api.github.com":L"github.com",INTERNET_DEFAULT_HTTPS_PORT,0)};
  require(server.h);

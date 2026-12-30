@@ -14,6 +14,7 @@ bool runtimeTest(const fs::path& folder){
  Ptr<Ctrl> ctrl;bool ok=false;
  auto tab=make_shared<Tab>();tab->id=1;
  const bool files=folder.filename()=="downloads";
+ base=folder.parent_path();
  int stage=0;
  auto status=[](HRESULT hr){if(FAILED(hr)){cerr<<"WebView2 HRESULT "<<std::hex<<hr<<endl;PostQuitMessage(1);return false;}return true;};
  auto opts=new Options;
@@ -51,6 +52,7 @@ bool runtimeTest(const fs::path& folder){
    status(profile->AddBrowserExtension(folder.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[&](HRESULT h,Ext* item){
     if(!status(h)||!item)return;
     BOOL enabled=FALSE;item->get_IsEnabled(&enabled);
+    auto eid=READ(item,Id);exts[eid]=item;auto title=READ(item,Name);require(duplicate(title,eid)&&duplicate(title,""));exts.clear();cout<<"Duplicate ID and local name detection OK"<<endl;
     cout<<"Extension installed. Enabled="<<enabled<<endl;
     if(!enabled){PostQuitMessage(1);return;}
     status(item->Remove(CB(BrowserExtensionRemoveCompletedHandler,[&](HRESULT code){ok=SUCCEEDED(code);PostQuitMessage(ok?0:1);})));
@@ -102,6 +104,7 @@ int main(int argc,char** argv){
    return 0;
   }
   auto dir=fs::absolute(L"Simulacao");
+  base=dir;J snapshot={{"stars",J::array({"test"})},{"history",J::array()},{"prefs",J::object()}};require(writeJson(base/L"state.bak",snapshot));ofstream(base/L"state.json")<<"{";restoreProfile();require(recovered&&saved==snapshot);require(matchesDomain(domain("https://a.example.org:443/test"),{"example.org"})&&!matchesDomain("badexample.org",{"example.org"}));cout<<"Backup restore and domain rules OK"<<endl;
   auto cfg=readChannel("canal.json");pin(cfg);
   auto meta=readSmall(dir/"update.json",65536),sig=readSmall(dir/"update.sig",512);
   verify(cfg,meta,sig);

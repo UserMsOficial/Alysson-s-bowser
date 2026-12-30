@@ -1,7 +1,7 @@
-Alysson's Browser  |  Windows x64
+Aether Browser Beta 1.0  |  Windows x64
 
 Instalação
-O instalador cria um atalho no menu Iniciar e, opcionalmente, na área de trabalho. O aplicativo usa o Microsoft Edge WebView2. Se o componente estiver ausente ou desatualizado, o instalador solicitará sua instalação pela internet. A pasta padrão é %LOCALAPPDATA%\Programs\Alysson Browser. A instalação é individual. Este instalador não possui certificado Authenticode. Mantenha as proteções do Windows ativadas.
+O instalador cria um atalho no menu Iniciar e, opcionalmente, na área de trabalho. O aplicativo usa o Microsoft Edge WebView2. Se o componente estiver ausente ou desatualizado, o instalador solicitará sua instalação pela internet. A pasta padrão é %LOCALAPPDATA%\Programs\Aether Browser. A instalação é individual. Este instalador não possui certificado Authenticode. Mantenha as proteções do Windows ativadas.
 
 Navegação
 O botão Início abre a página inicial na aba atual. O botão + cria uma nova aba.
@@ -21,15 +21,21 @@ O histórico local e as abas da sessão são listas diferentes. Limpar históric
 O perfil fica em %LOCALAPPDATA%\AlyssonBrowser. O arquivo state.json contém preferências, histórico local, favoritos e abas salvas em texto simples. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
 
 Extensões
-Na Chrome Web Store, abra a página de uma extensão e clique em Instalar extensão na barra do Alysson. Confira as permissões antes de aceitar. O navegador valida a assinatura da loja e o ID. Ele descarta o pacote e mantém apenas os arquivos de uso da extensão no perfil até a remoção. Arquivos locais do usuário são preservados. Algumas APIs e botões da loja dependem do navegador de origem.
+Na Chrome Web Store, abra a página de uma extensão e clique em Instalar extensão na barra do Aether. Confira as permissões antes de aceitar. O navegador valida a assinatura da loja e o ID. Ele descarta o pacote e mantém apenas os arquivos de uso da extensão no perfil até a remoção. Arquivos locais do usuário são preservados. Algumas APIs e botões da loja dependem do navegador de origem.
 
 Desempenho
 O modo econômico solicita a suspensão de abas inativas. O WebView2 avalia se a suspensão é possível. O navegador preserva abas com áudio em reprodução. A restauração de sessão recarrega os endereços sob demanda, sem garantir a recuperação de formulários.
 O painel opcional do ChatGPT só carrega ao abrir. Usa uma sessão separada, sem acesso automático às abas. O serviço pode exigir login.
 
 Atualizações
-Em Menu > Sobre e atualizações, ative a consulta automática ao GitHub. Com o navegador aberto, uma janela normal verifica a cada minuto. Ao receber o aviso, salve formulários e conclua downloads. Selecione Atualizar e reiniciar e confirme. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar Alysson.exe. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
+Em Menu > Sobre e atualizações, ative a consulta automática ao GitHub. Com o navegador aberto, uma janela normal verifica a cada minuto. Ao receber o aviso, salve formulários e conclua downloads. Selecione Atualizar e reiniciar e confirme. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar o aplicativo. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
 Canal oficial: https://github.com/UserMsOficial/Alysson-s-bowser/releases
 
 Suporte
 F8 abre logs.txt na pasta do aplicativo ou, sem permissão de escrita, no perfil. Se a interface não responder, aguarde o aviso de recuperação. O parâmetro --recovery permite abrir a janela simplificada. A desinstalação pelo Windows preserva os dados do perfil e o WebView2 compartilhado.
+
+Beta 1.0
+Use o botão direito sobre a aba para fixar, duplicar, agrupar por nome e cor ou fechar as outras. Para retirar do grupo, apague o nome e confirme. Ctrl+1 a 8 seleciona uma posição e Ctrl+9 abre a última aba. Ctrl+Page Up e Page Down alternam as abas. O botão ◫ exibe dois sites lado a lado.
+Em Configurações, ative abas verticais e atalhos da barra lateral. Clima e pré-conexão são opcionais e fazem solicitações externas. O modo jogo e a bateria ajustam a suspensão automática. Aether Shield inclui filtros locais de terceiros e aceita domínios adicionais e exceções. Há sites com anúncios e conteúdo no mesmo domínio. A proteção depende também da reputação do WebView2.
+Em Downloads, Adicionar link usa o BITS do Windows para PDF, MP4, MP3 ou ZIP públicos por HTTPS. O servidor precisa aceitar transferências em partes. A transferência pode continuar com o navegador fechado e será conferida ao reabrir. Downloads comuns usam o WebView2 e a retomada depende da sessão. O limite de rede por aba também afeta a navegação e não controla o BITS.
+Dados do perfil incluem state.bak, downloads.json e extensions.json. Os arquivos da extensão em uso precisam permanecer disponíveis. A atualização automática de extensões é opcional e limitada a pacotes assinados instalados pela integração da Chrome Web Store com permissões compatíveis.
