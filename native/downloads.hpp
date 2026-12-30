@@ -127,15 +127,34 @@ HRESULT chooseFile(const fs::path& suggested,fs::path& output){
  if(FAILED(hr=d->GetResult(&item))||FAILED(hr=item->GetDisplayName(SIGDN_FILESYSPATH,&p)))return hr;
  output=p;CoTaskMemFree(p);return output.is_absolute()?S_OK:E_INVALIDARG;
 }
+void trackTransfer(Ref owner,Ptr<Job> op,bool store,const string& source,const fs::path& target,shared_ptr<ExtensionDownload> package){
+  Transfer j;
+  if(!priv&&!crx3::listing(source).empty()&&owner->id>0)j.listing=source;
+  j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
+  auto url=READ(op,Uri);if(http(url)&&url.size()<8192)j.url=url;
+  EventRegistrationToken token{};
+  op->add_StateChanged(CB(StateChangedEventHandler,[](Job*,IUnknown*){defer(downloads);}),&token);
+  jobs.push_back(move(j));
+}
 void startDownload(Ref owner,StartArgs* a){
  auto req=make_shared<SaveRequest>();req->args=a;
  Ptr<Job> op;
- if(FAILED(a->get_DownloadOperation(&op))||!op||FAILED(a->GetDeferral(&req->wait))||!req->wait){
+ if(FAILED(a->get_DownloadOperation(&op))||!op){
   req->accept=true;trace("WebView2: usando fluxo nativo de download");return;
  }
  auto source=READ(owner->v,Source);
  bool store=source.starts_with("https://chromewebstore.google.com/")||source.starts_with("https://addons.opera.com/")||source.starts_with("https://microsoftedge.microsoft.com/addons/");
  bool ask=prefs.value("askDownload",true);
+ trace(string("Download recebido. Seletor=")+(ask?"sim":"nao")+(store?" loja":" arquivo"));
+ if(!ask&&!store){
+  // No custom picker or redirection. Do not hold a deferral for ordinary downloads.
+  req->accept=true;
+  trackTransfer(owner,op,false,source,wide(READ(a,ResultFilePath)),{});
+  defer(downloads);return;
+ }
+ if(FAILED(a->GetDeferral(&req->wait))||!req->wait){
+  req->accept=true;trace("WebView2: seletor nativo");return;
+ }
  defer([req,op,owner,store,ask,source]()mutable{
   if(closing||owner->dead)return;
   fs::path target=wide(READ(req->args,ResultFilePath));
@@ -172,13 +191,7 @@ void startDownload(Ref owner,StartArgs* a){
    target=output;
   }
   // Keep WebView2's built-in security and confirmation UI available.
-  Transfer j;
-  if(!priv&&!crx3::listing(source).empty()&&owner->id>0)j.listing=source;
-  j.package=package;j.op=op;j.date=stamp();j.owner=owner;j.path=utf(target.wstring());j.store=store;
-  auto url=READ(op,Uri);if(http(url)&&url.size()<8192)j.url=url;
-  EventRegistrationToken token{};
-  op->add_StateChanged(CB(StateChangedEventHandler,[](Job*,IUnknown*){defer(downloads);}),&token);
-  jobs.push_back(move(j));
+  trackTransfer(owner,op,store,source,target,package);
   req->accept=true;req.reset();
   defer(downloads);
  });

@@ -30,11 +30,22 @@ bool runtimeTest(const fs::path& folder){
    if(files){
     prefs["askDownload"]=false;prefs["folder"]=utf(folder.wstring());privacy();
     tab->c=cc;tab->v=view;tab->host=win;initWeb(tab);
-    status(view->NavigateToString(LR"HTML(<html><body><script>
+    ctrl->put_Bounds({0,0,640,480});ctrl->put_IsVisible(TRUE);ShowWindow(win,SW_SHOWNOACTIVATE);
+    auto site=folder.parent_path()/L"site";fs::create_directory(site);
+    ofstream html(site/"index.html");
+    html<<R"HTML(<!doctype html><title>File test</title><body><script>
      const link=document.createElement('a');
      link.href=URL.createObjectURL(new Blob(['Alysson transfer'],{type:'text/plain'}));
      link.download='ordinary.txt';document.body.append(link);link.click()
-    </script></body></html>)HTML"));
+    </script></body>)HTML";html.close();
+    auto host=AS(view,ICoreWebView2_3);
+    if(!host){PostQuitMessage(1);return;}
+    status(host->SetVirtualHostNameToFolderMapping(L"files.example",site.c_str(),COREWEBVIEW2_HOST_RESOURCE_ACCESS_KIND_DENY));
+    EventRegistrationToken token{};
+    view->add_NavigationCompleted(CB(NavigationCompletedEventHandler,[](View*,ICoreWebView2NavigationCompletedEventArgs*a){
+      BOOL success=0;a->get_IsSuccess(&success);COREWEBVIEW2_WEB_ERROR_STATUS err{};a->get_WebErrorStatus(&err);cout<<"Navigation completed: "<<success<<" status="<<err<<endl;
+    }),&token);
+    status(view->Navigate(L"https://files.example/index.html"));
     return;
    }
    status(profile->AddBrowserExtension(folder.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[&](HRESULT h,Ext* item){
@@ -50,9 +61,9 @@ bool runtimeTest(const fs::path& folder){
  if(files)SetTimer(win,913,250,nullptr);
  MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
   if(msg.hwnd==win&&msg.message==WM_APP){unique_ptr<function<void()>> fn((function<void()>*)msg.lParam);(*fn)();continue;}
-  if(msg.message==WM_TIMER&&msg.wParam==912)break;
+  if(msg.message==WM_TIMER&&msg.wParam==912){cerr<<"Timeout stage="<<stage<<" jobs="<<jobs.size()<<endl;break;}
   if(msg.message==WM_TIMER&&msg.wParam==913&&int(jobs.size())>stage){
-   auto op=jobs.at(stage).op;State st{};op->get_State(&st);
+   auto op=jobs.at(stage).op;State st{};static int printed=-1;if(printed!=stage){cout<<"Download event stage "<<stage<<endl;printed=stage;}op->get_State(&st);
    if(st==COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED){Reason r{};op->get_InterruptReason(&r);cerr<<"Interrupted stage "<<stage<<" reason="<<r<<endl;break;}
    if(st==COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED){
     auto file=fs::path(wide(READ(op,ResultFilePath)));
