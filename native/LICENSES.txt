@@ -147,3 +147,9 @@ License: BSD-3-clause
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  *
+
+EasyList and EasyPrivacy • The EasyList authors (https://easylist.to/)
+Source https://easylist.to/easylist/easylist.txt and https://easylist.to/easylist/easyprivacy.txt
+The bundled, extracted domain-only filter data is distributed under CC BY-SA 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+Changes: retain unconditional domain filters only, omit exceptions and their targets, sort and deduplicate.

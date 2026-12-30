@@ -1,4 +1,4 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://geocoding-api.open-meteo.com https://api.open-meteo.com; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Aether Browser</title>
 <style>
 *{box-sizing:border-box}body{margin:0;--base:#0d1119;--panel:#181f2c;--stroke:#ffffff15;--fg:#eff3ff;--muted:#a0aec4;--accent:#6fe4d1;background:var(--base);color:var(--fg);font:14px 'Segoe UI Variable','Segoe UI',sans-serif;overflow:hidden;user-select:none}
@@ -9,10 +9,10 @@ small,.sub{font-size:13px;color:var(--muted);line-height:1.6}footer{position:abs
 @keyframes enter{from{opacity:.25;transform:translateY(5px)}}.still *{animation:none!important;transition:none!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:820px){.optional{display:none}.page{padding:22px 14px}nav{gap:0;padding:4px}.tile{flex-wrap:wrap}.tile .grow{min-width:50%}}
 .tab .favicon{width:16px;height:16px;flex:none;object-fit:contain}.menu>.row button{width:auto;border:none}.menu>.row{justify-content:space-between}.menu .zoom button{display:inline-flex;width:auto;border:0}.menu h2{margin-bottom:12px}.menu button{padding:10px 12px}.menu .zoom{margin:6px 0}.about{max-width:800px}.about li{padding:6px 0}.about ul{margin:0;padding-left:20px}.about .tile button.primary{background:var(--accent)}.about .tile button.primary:hover{color:var(--base)}#installStore,#notice{background:var(--accent);color:var(--base);font:600 12px 'Segoe UI';padding:6px 10px}.store{margin:14px 0}.store .sub{max-width:560px}.tab .grow{line-height:20px}
 </style>
-<header><img class="mark"><div id="tabs" class="grow"></div><button onclick="add()" title="Nova aba • Ctrl+T">＋</button><span id="private" class="badge" hidden>Privado</span></header>
-<nav><button id="back" onclick="backHome()" title="Voltar">←</button><button id="next" onclick="act('next')" title="Avançar">→</button><button id="reload" onclick="act(cur().loading?'stop':'reload')" title="Recarregar">↻</button><button id="homeButton" onclick="homeTab()" title="Início">⌂</button><div id="location" class="grow"><span id="protocol">⌕</span><input id="address" spellcheck="false" class="grow" placeholder="Pesquisar no Google ou digitar endereço"><button id="star" onclick="favorite()" title="Favoritar • Ctrl+D">☆</button></div><button id="installStore" title="Instalar a extensão desta página no Aether Browser" onclick="act('installStore')" hidden>Instalar extensão</button><button id="ai"  onclick="chat()" hidden>✦ ChatGPT</button><button title="Downloads • Ctrl+J" onclick="quick('jobs')">⇩</button><button title="Configurações" class="optional" onclick="page('settings')">⚙</button><button id="notice" onclick="page('about')" hidden>Atualizar</button><button class="optional" title="Dividir janela" onclick="splitView()">◫</button><button id="menuKey" title="Menu" onclick="menu()">☰</button></nav>
+<header><img class="mark"><div role="tablist" aria-label="Abas abertas" id="tabs" class="grow"></div><button onclick="tabSearch()" aria-label="Buscar abas" title="Buscar abas • Ctrl+Shift+A">⌕</button><button onclick="add()" title="Nova aba • Ctrl+T">＋</button><span id="private" class="badge" hidden>Privado</span></header>
+<nav><button id="back" onclick="backHome()" title="Voltar">←</button><button id="next" onclick="act('next')" title="Avançar">→</button><button id="reload" onclick="act(cur().loading?'stop':'reload')" title="Recarregar">↻</button><button id="homeButton" onclick="homeTab()" title="Início">⌂</button><div id="location" class="grow"><span id="protocol">⌕</span><input id="address" spellcheck="false" class="grow" placeholder="Pesquisar no Google ou digitar endereço"><button id="shieldButton" hidden onclick="shieldMenu()" aria-label="Aether Shield"><svg width="17" height="18" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 2 18 5V10Q18 16 10 20Q2 16 2 10V5Z"/><path d="M6 10l3 3 5-6"/></svg><span>0</span></button><button id="star" onclick="favorite()" title="Favoritar • Ctrl+D">☆</button></div><button id="installStore" title="Instalar a extensão desta página no Aether Browser" onclick="act('installStore')" hidden>Instalar extensão</button><button id="ai"  onclick="chat()" hidden>✦ ChatGPT</button><button title="Downloads • Ctrl+J" onclick="quick('jobs')">⇩</button><button title="Configurações" class="optional" onclick="page('settings')">⚙</button><button id="notice" onclick="page('about')" hidden>Atualizar</button><button class="optional" title="Dividir janela" onclick="splitView()">◫</button><button id="menuKey" title="Menu" onclick="menu()">☰</button></nav>
 <div id="rail" class="row" hidden></div><div id="side" hidden>ChatGPT　•　Painel separado <button onclick="chat()">Fechar ×</button></div>
-<aside id="dock"></aside><main><div class="page">Iniciando o Aether Browser… <button class="soft" onclick="window.chrome.webview.postMessage({cmd:'log'})">Abrir log • F8</button></div></main><div id="toast"></div>
+<aside id="dock"></aside><dialog id="gate" aria-labelledby="gateTitle" oncancel="event.preventDefault()"><small>AETHER BROWSER　 /　 BETA 1.0</small><h2 id="gateTitle">Atualização disponível</h2><p id="gateMessage" role="status"></p><ul id="gateNotes"></ul><p id="gateStatus" aria-live="polite"></p><div class="row"><button class="primary" id="gateApply" onclick="post('applyUpdate')"></button><button id="gateCancel" hidden onclick="if(confirm('Cancelar as transferências pendentes?'))post('cancelForUpdate')">Cancelar downloads</button><button onclick="post('exit')">Sair</button></div></dialog><main><div class="page">Iniciando o Aether Browser… <button class="soft" onclick="window.chrome.webview.postMessage({cmd:'log'})">Abrir log • F8</button></div></main><div id="toast"></div>
 <script>
 addEventListener('error',e=>{let kind=({TypeError:1,ReferenceError:2,SyntaxError:3,RangeError:4})[e.error?.name]||0;window.chrome?.webview?.postMessage({cmd:'jsError',line:e.lineno||0,col:e.colno||0,kind})});
 addEventListener('unhandledrejection',()=>window.chrome?.webview?.postMessage({cmd:'jsError',kind:5}));
@@ -23,17 +23,19 @@ const $=s=>document.querySelector(s), main=$('main'), addr=$('#address'), logo="
 $('.mark').src=logo;
 const bridge=window.chrome.webview,post=(cmd,o={})=>bridge.postMessage({cmd,...o});
 const names={about:'Sobre',home:'Nova aba',history:'Histórico',stars:'Favoritos',jobs:'Downloads',settings:'Configurações',extensions:'Extensões'};
-const themes={Noite:['#0d1119','#181f2c'],Petróleo:['#0a1b21','#152e34'],Ametista:['#171324','#282139'],Grafite:['#191a1e','#26282f']};
+const themes={Claro:['#f4f6fb','#ffffff'],Sistema:['#0d1119','#181f2c'],Noite:['#0d1119','#181f2c'],Petróleo:['#0a1b21','#152e34'],Ametista:['#171324','#282139'],Grafite:['#191a1e','#26282f']};
 let tabs=[],selected=0,counter=0,closed=[],prefs={},stars=[],historyRows=[],jobs=[],ext=[],priv=false,wall='',panel='',assistant=false,toastId,drag=0,limit=80,ready=false;
 const cur=()=>tabs.find(t=>t.id===selected);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const act=(cmd,o={})=>post(cmd,{id:selected,...o});
-function toast(text){$('#toast').textContent=text;clearTimeout(toastId);toastId=setTimeout(()=>$('#toast').textContent='',3100)}
+function toast(text){if($("#gate").open)$("#gateStatus").textContent=text;$('#toast').textContent=text;clearTimeout(toastId);toastId=setTimeout(()=>$('#toast').textContent='',3100)}
 let saveTimer,warmTimer;
 function persistLater(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,250)}
-function persist(){clearTimeout(saveTimer);if(ready&&!priv)post('save',{data:{stars,history:historyRows,prefs,session:prefs.clearExit?[]:tabs.filter(t=>t.url||t.prior?.url).map(t=>t.url||t.prior.url),workspace:prefs.clearExit?[]:tabs.filter(t=>t.url||t.prior?.url).map(({pin,group,color})=>({pin,group,color}))}})}
-function theme(){arrange();let [bg,card]=themes[prefs.theme]||themes.Noite;for(let [key,val] of Object.entries({base:bg,panel:card,accent:prefs.accent}))document.body.style.setProperty('--'+key,val);document.body.classList.toggle('still',!prefs.motion);$('#ai').hidden=!prefs.assistant;$('#private').hidden=!priv}
-function configure(key,v){prefs[key]=v;if(key==='assistant'&&!v&&assistant)chat();theme();post('settings',{prefs});layout();persist();if(key==='accent'||key==='theme')settings()}
+function persist(){clearTimeout(saveTimer);if(ready&&!priv)post('save',{data:{icons:prefs.clearExit?[]:[...icons],stars,history:historyRows,prefs,session:prefs.clearExit?[]:tabs.filter(t=>t.url||t.prior?.url).map(t=>t.url||t.prior.url),workspace:prefs.clearExit?[]:tabs.filter(t=>t.url||t.prior?.url).map(({pin,group,color})=>({pin,group,color}))}})}
+function theme(){arrange();let bright=prefs.theme==='Claro'||(prefs.theme==='Sistema'&&light.matches);
+ document.body.classList.toggle('light',bright);addr.placeholder=addressLabel();
+ let [bg,card]=bright?themes.Claro:(Object.hasOwn(themes,prefs.theme)?themes[prefs.theme]:themes.Noite);for(let [key,val] of Object.entries({base:bg,panel:card,accent:prefs.accent}))document.body.style.setProperty('--'+key,val);document.body.classList.toggle('still',!prefs.motion);$('#ai').hidden=!prefs.assistant;$('#private').hidden=!priv}
+function configure(key,v){prefs[key]=v;if(key==='assistant'&&!v&&assistant)chat();theme();post('settings',{prefs});layout();persist();if((key==='accent'||key==='theme')&&cur().type==='settings'){let q=$('#settingsSearch')?.value||'';settings();$('#settingsSearch').value=q;filterOptions()}}
 function layout(){
  if(!cur())return;
  menuKey.textContent=panel==='menu'?'×':'☰';menuKey.title=panel==='menu'?'Fechar menu (Esc)':'Menu';
@@ -47,7 +49,7 @@ onresize=layout;
 function tabstrip(){
  let strip=$('#tabs'),left=strip.scrollLeft;
  strip.innerHTML=tabs.map(t=>'<div class="tab '+(t.id===selected?'sel ':'')+(t.sleep?'sleep':'')+'" data-id="'+t.id+'" draggable="true" title="'+esc(t.title||t.url||names[t.type])+'">'+(t.icon?'<img class="favicon" alt="" src="data:image/png;base64,'+t.icon+'">':'<i class="dot"></i>')+'<div class="grow clip">'+esc((t.mute?'∅  ':t.sleep?'☾  ':'')+(t.title||names[t.type]||t.url||'Carregando…'))+'</div><button title="Fechar">×</button></div>').join('');
- decorate();strip.scrollLeft=left;
+ decorate();showShield();strip.scrollLeft=left;
  let t=cur();if(!t)return;
  $('#installStore').hidden=priv||t.type!=='web'||!/^https:\/\/chromewebstore\.google\.com\/detail\/(?:[^/?#]+\/)?[a-p]{32}\/?(?:[?#].*)?$/.test(t.url||'');
  if(document.activeElement!==addr)addr.value=t.url||'';
@@ -57,7 +59,7 @@ const strip=$('#tabs');
 strip.onclick=e=>{let id=+e.target.closest('.tab')?.dataset.id;if(id)e.target.tagName==='BUTTON'?closeTab(id):select(id)};
 strip.onauxclick=e=>{let id=+e.target.closest('.tab')?.dataset.id;if(id&&e.button===1)closeTab(id)};
 strip.oncontextmenu=e=>{e.preventDefault();let id=+e.target.closest('.tab')?.dataset.id;if(id)context(id)};
-strip.onwheel=e=>strip.scrollLeft+=e.deltaY;
+strip.onwheel=e=>{if(!prefs.vertical)strip.scrollLeft+=e.deltaY};
 strip.ondragstart=e=>{drag=+e.target.closest('.tab').dataset.id;e.dataTransfer.setData('text/plain',String(drag))};
 strip.ondragover=e=>e.preventDefault();strip.ondrop=e=>{e.preventDefault();let target=+e.target.closest('.tab')?.dataset.id;if(target&&drag){let from=tabs.findIndex(t=>t.id===drag),to=tabs.findIndex(t=>t.id===target);tabs.splice(to,0,tabs.splice(from,1)[0]);tabstrip();persist()}};strip.ondragend=()=>drag=0;
 function add(url='',type='home',show=true){let t={id:++counter,type:url?'web':type,url};tabs.push(t);if(show)select(t.id);return t}
@@ -74,7 +76,7 @@ function go(s){
  if(!s.startsWith('?')&&(/^(https?:\/\/)/i.test(s)||/^(localhost|127\.0\.0\.1|\[::1\])([:/?#]|$)/i.test(s)||/^[^\s/:]+\.[^\s/:]+(:\d+)?([/?#]|$)/.test(s))){
  try{let a=new URL(/^https?:/i.test(s)?s:(/^(localhost|127\.|\[::1\])/.test(s)?'http://':'https://')+s);if(a.username||a.password||!['https:','http:'].includes(a.protocol))throw 0;url=a.href}catch{return toast('Confira o endereço.')}}
  else if(/^[a-z]+:\/\//i.test(s)||/^(javascript|data|file|about):/i.test(s))return toast('Use endereços HTTP ou HTTPS.');
- else url='https://www.google.com/search?q='+encodeURIComponent(s.replace(/^\?/,''));
+ else url=searchUrl(s.replace(/^\?/,''));
  addr.blur();let t=cur();Object.assign(t,{prior:null,type:'web',title:'',icon:'',url,live:true});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url});persistLater()
 }
 addr.onkeydown=e=>{if(e.key==='Enter')go(addr.value);if(e.key==='Escape'){addr.blur();tabstrip()}};addr.onfocus=()=>addr.select();
@@ -82,14 +84,14 @@ function favorite(){let {url,title}=cur();if(!url)return;if(priv)return toast('F
 function chat(){if(!prefs.assistant)return;assistant=!assistant;post('chat',{on:assistant});layout()}
 function render(){
  clearTimeout(warmTimer);
- if(cur().type==='home'&&!priv&&prefs.warm)warmTimer=setTimeout(()=>{if(cur()?.type==='home'&&!panel&&prefs.warm)post('warm')},90);
+ if(cur().type==='home'&&!priv&&(prefs.warm||prefs.connect))warmTimer=setTimeout(()=>{if(cur()?.type==='home'&&!panel&&(prefs.warm||prefs.connect))post('warm')},90);
  main.innerHTML='';main.scrollTop=0;limit=80;
  const type=cur().type;
  if(type==='crash'){
  main.innerHTML='<section class="page"><h2>A aba parou de responder</h2><p>O processo da página foi encerrado.</p><button class="primary" onclick="retry()">Recarregar</button></section>'
  }else if(type==='home'){
  main.innerHTML=`<div id="home"><section><img class="logo" src="${logo}"><h1>Aether Browser</h1><div id="search" class="row"><span style="font-size:22px;color:var(--muted)">⌕</span><input autocomplete="off" class="grow" placeholder="Pesquisar no Google ou digitar endereço" id="query"><button onclick="go($('#query').value)">→</button></div><div class="row" id="links"><button onclick="go('https://www.google.com/')">Google</button><button onclick="go('https://www.youtube.com/')">YouTube</button><button onclick="go('mail.google.com')">Gmail</button><button onclick="page('stars')">☆　Favoritos</button></div><small>${priv?'Sessão privada　•　Downloads permanecem no computador':'Ctrl + L　 Endereço　　 Ctrl + T　 Nova aba'}</small></section><footer><button class="soft" onclick="page('settings')">Personalizar</button></footer></div>`;
- homeExtras();if(wall)$('#home').style.background='linear-gradient(#070c16a1,#070c16ad),url("'+wall+'") center / cover';
+ $('#query').placeholder=addressLabel();homeExtras();if(wall)$('#home').style.background='linear-gradient(#070c16a1,#070c16ad),url("'+wall+'") center / cover';
  $('#query').onkeydown=e=>{if(e.key==='Enter')go(e.target.value)};post('focus');$('#query').focus();
  }else if(type==='settings')settings();else if(type==='about')about();
  else if(type!=='web'){
@@ -99,7 +101,7 @@ function render(){
  }
  layout()
 }
-function clearHistory(){if(confirm('Apagar o histórico local e a lista de abas fechadas?')){historyRows=[];closed=[];persist();items()}}
+function clearHistory(){if(confirm('Apagar o histórico local e a lista de abas fechadas?')){historyRows=[];closed=[];icons.clear();post('forget');persist();items()}}
 const mb=n=>(n/1048576).toFixed(2)+' MB';
 function items(){
  if(!$('#items'))return;
@@ -116,10 +118,10 @@ function items(){
  a='<strong>'+esc(s.name)+'</strong><small>'+esc(s.id)+'</small>';
  b=btn(s.on?'Desativar':'Ativar','extension('+i+',false)')+btn('Remover','extension('+i+',true)');
  }else if(type==='jobs'){
- let id=s.id;
+ let id=Number(s.id);if(!Number.isSafeInteger(id))return;
  if(s.state==='Concluído'&&!s.extension)b+=btn('Abrir arquivo','job('+id+',5)')+btn('SHA-256','job('+id+',6)');
- if(id<0&&s.state==='Interrompido'&&s.url?.startsWith('https://'))b+=btn('Baixar novamente','add(jobs['+i+'].url)');
- a='<strong>'+esc(s.path.split(/[\\/]/).pop())+'</strong><small>'+esc(s.state)+'　'+mb(s.n)+(s.total>0?' de '+mb(s.total):'')+(s.rate?'　'+mb(s.rate)+'/s'+(s.total>s.n?'　≈ '+Math.ceil((s.total-s.n)/s.rate)+' s':''):'')+'　'+esc(s.date)+'</small>'+(s.total>0?'<progress value="'+s.n+'" max="'+s.total+'"></progress>':'')+'<small class="clip">'+esc(s.url)+'</small><small>'+esc(s.path)+'</small>';
+ if(id<0&&s.state==='Interrompido'&&s.url?.startsWith('https://'))b+=btn('Baixar novamente','add(jobs['+(jobs.length-1-i)+'].url)');
+ a='<strong>'+esc(s.path.split(/[\\/]/).pop())+'</strong><small>'+esc(s.state)+'　'+mb(s.n)+(s.total>0?' de '+mb(s.total):'')+(s.rate?'　'+mb(s.rate)+'/s'+(s.total>s.n?'　≈ '+Math.ceil((s.total-s.n)/s.rate)+' s':''):'')+'　'+esc(s.date)+'</small>'+(s.total>0?'<progress value="'+Number(s.n)+'" max="'+Number(s.total)+'"></progress>':'')+'<small class="clip">'+esc(s.url)+'</small><small>'+esc(s.path)+'</small>';
  if(s.detail)a+='<small style="white-space:normal;overflow-wrap:anywhere;color:var(--accent)">'+esc(s.detail)+' · WebView2 '+esc(String(s.reason))+'</small>';
  if(s.extension)b+=btn('Instalar extensão','job('+id+',4)');if(s.state==='Baixando')b+=btn('Pausar','job('+id+',0)');if(s.can)b+=btn('Retomar','job('+id+',1)');if(s.can||s.state==='Baixando')b+=btn('Cancelar','job('+id+',2)');if(!s.extension&&s.state!=='Bloqueado')b+=btn('Pasta','job('+id+',3)');
  }else{
@@ -130,7 +132,7 @@ function items(){
  });
  $('#items').innerHTML=(html||'<div class="empty">Nenhum item para mostrar.</div>')+(count>limit?'<button class="soft" onclick="limit+=80;items()">Mostrar mais</button>':'')
 }
-function entry(i,k){let list=cur().type==='stars'?stars:historyRows,s=list[i];if(!k)add(s.url);else if(k===1)post('copy',{url:s.url});else{list.splice(i,1);items();persist()}}
+function entry(i,k){let list=cur().type==='stars'?stars:historyRows,s=list[i];if(!k)add(s.url);else if(k===1)post('copy',{url:s.url});else{list.splice(i,1);icons.delete(hostOf(s.url));post('forget');items();persist()}}
 function extension(i,remove){if(!remove||confirm('Remover esta extensão?'))post('ext',{key:ext[i].id,on:!ext[i].on,remove})}
 function job(id,k){post('job',{id,act:['pause','resume','cancel','folder','extension','open','hash'][k]})}
 let announcedBuild=0;
@@ -144,7 +146,7 @@ function about(){
  <h3>Atualizações</h3>
  <div class="tile"><div class="grow"><strong>${esc(statuses[state]||(repo?'Canal estável · GitHub Releases':'Canal não configurado'))}</strong><small>${repo?esc(repo):'Para receber atualizações, selecione o arquivo canal.json fornecido pelo editor.'}</small></div>
  ${priv?'':pending?`<button class="primary" onclick="if(confirm('Atualizar e reiniciar agora? Salve os formulários abertos antes de continuar.'))post('applyUpdate')">Atualizar e reiniciar</button>`:repo?`<button onclick="post('checkUpdate')" ${['checking','downloading'].includes(state)?'disabled':''}>Verificar agora</button>`:`<button onclick="post('channel')">Selecionar canal</button>`}</div>
- ${repo&&!priv?`<label><div>Verificar automaticamente<div class="sub">A cada minuto enquanto o navegador estiver aberto. Você decide quando instalar.</div></div><input type="checkbox" ${prefs.automatic!==false?'checked':''} onchange="configure('automatic',this.checked)"></label>`:''}
+ <div class="sub">O navegador verifica atualizações ao abrir e a cada seis horas.</div>
  <h3>Notas da versão ${esc(info.version)}</h3><div class="tile"><ul>${info.notes.map(s=>'<li>'+esc(s)+'</li>').join('')}</ul></div>
  <p class="sub">O navegador substitui o aplicativo e mantém seu perfil. Salve os formulários antes de reiniciar.</p></section>`
 }
@@ -157,7 +159,8 @@ function settings(){
  const check=(key,title,desc)=>`<label><div>${title}<div class="sub">${desc}</div></div><input type="checkbox" ${prefs[key]?'checked':''} onchange="configure('${key}',this.checked)"></label>`;
  const options=(key,opts,unit='')=>`<select onchange="configure('${key}',${unit?'+':''}this.value)">${opts.map(v=>'<option value="'+v+'" '+(prefs[key]===v?'selected':'')+'>'+v+unit+'</option>').join('')}</select>`;
  main.innerHTML=`<section class="page"><h2>Configurações</h2><div class="sub">${priv?'Alterações temporárias nesta janela.':'Personalize a navegação no seu computador.'}</div>
- <h3>Aparência</h3><div class="line">Tema ${options('theme',Object.keys(themes))}</div>
+ <div class="settingsSearch"><span aria-hidden="true">⌕</span><input class="grow" id="settingsSearch" type="search" autocomplete="off" placeholder="Pesquisar nas configurações" aria-label="Pesquisar nas configurações" oninput="filterOptions()"><small id="found" role="status"></small></div>
+ <div id="options"><h3>Aparência</h3><div class="line">Tema ${options('theme',Object.keys(themes))}</div>
  <div class="line">Destaque <div class="row">${['#6fe4d1','#91bfff','#bda3ff','#ffabcb','#ffbe8f','#cbea83'].map(c=>`<button aria-label="${c}" class="swatch ${prefs.accent===c?'on':''}" style="background:${c}" onclick="configure('accent','${c}')"></button>`).join('')}</div></div>
  ${priv?'':`<div class="line">Papel de parede <div><button onclick="post('wall')">Escolher imagem</button> <button onclick="post('resetwall')">Remover</button></div></div>`}
  ${check('motion','Animações breves','Transições ao abrir a página inicial e as configurações.')}
@@ -173,11 +176,13 @@ function settings(){
  <div class="line">Navegador padrão <button onclick="post('defaults')">Escolher no Windows</button></div>
  ${check('game','Modo jogo','Suspende abas ociosas mais cedo em jogos Direct3D em tela cheia.')}
  ${check('battery','Economia na bateria','Com a suspensão ativa, reduz a espera para um minuto.')}
- ${check('connect','Antecipar conexões','Conecta a dois domínios HTTPS frequentes na página inicial.')}
- <details><summary onclick="post('tasks')">Processos do WebView2 e memória em uso</summary><div id="processes"></div><button class="soft" onclick="post('tasks')">Atualizar dados</button></details>
+ ${check('connect','Antecipar conexões','Abre conexões externas com até dois domínios HTTPS do histórico no perfil das abas.')}
+ <details id="memory"><summary onclick="post('tasks')">Processos do WebView2 e memória em uso</summary><div id="processes"></div><button class="soft" onclick="post('tasks')">Atualizar dados</button></details>
  <h3>Aether Shield</h3>
  ${check('shield','Bloquear anúncios e rastreadores','Filtra requisições de terceiros por domínio. Recarregue o site após alterar.')}
- <div id="stats" class="sub"></div>
+ ${check('easylist','EasyList','Filtros de domínio para anúncios de terceiros.')}
+ ${check('easyprivacy','EasyPrivacy','Filtros de domínio para rastreamento de terceiros.')}
+ <div id="stats"  class="sub"></div>
  <details><summary>Filtros e exceções</summary>
  <p>Domínios adicionais a bloquear, um por linha</p><textarea onchange="configure('filters',this.value)">${esc(prefs.filters)}</textarea>
  <p>Desativar o bloqueador nestes sites</p><textarea onchange="configure('allow',this.value)">${esc(prefs.allow)}</textarea></details>
@@ -192,7 +197,9 @@ function settings(){
  <div class="line">Downloads simultâneos · quando for possível pausar ${options('queue',[1,2,3,5,10],' arquivos')}</div>
  <div class="line">Limite por aba, incluindo a navegação · 0 desativa ${options('limit',[0,256,512,1024,2048,5120,10240],' KB/s')}</div>
 <h3>Downloads</h3>${downloadPreferences()}
- <h3>Navegação</h3><div class="line">Zoom padrão ${options('zoom',[75,90,100,110,125,150,175,200],'%')}</div>
+ <h3>Navegação</h3><div class="line">Buscador padrão ${options('engine',Object.keys(providers))}</div>
+ ${priv?'':`<div class="line"><div>Importar favoritos<div class="sub">HTML exportado pelo Chrome, Edge ou Firefox</div></div><button onclick="document.getElementById('marks').click()">Escolher HTML</button><input id="marks" hidden type="file" accept=".html,.htm" onchange="bookmarks(this.files[0]);this.value=''"></div>`}
+ <div class="line">Zoom padrão ${options('zoom',[75,90,100,110,125,150,175,200],'%')}</div>
  ${priv?'':check('restore','Restaurar abas ao iniciar','As abas anteriores só carregam quando selecionadas.')}
  ${priv?'':check('warm','Preparar a próxima navegação','Na página inicial, mantém uma aba vazia pronta por até um minuto, sem abrir sites.')}
  ${check('eco','Suspender abas inativas','Mantém as abas com reprodução de áudio em execução.')}
@@ -210,7 +217,7 @@ function settings(){
  ${priv?'':`<div class="line">Dados do navegador anterior <button onclick="post('import')">Importar favoritos e histórico</button></div><div class="line">Extensões locais <button onclick="page('extensions')">Gerenciar</button></div>`}
  <div class="line">Diagnóstico <button onclick="post('log')">Abrir logs.txt · F8</button></div>
  ${priv?'':`<div class="line">Sobre o navegador <button onclick="page('about')">Versão e atualizações</button></div>`}
- <h3>Assistente</h3>${check('assistant','Mostrar botão do ChatGPT','Abre o serviço em um painel separado, sob demanda.')}
+ <h3>Assistente</h3>${check('assistant','Mostrar botão do ChatGPT','Abre o serviço em um painel separado, sob demanda.')}</div>
  </section>`
  post('tasks')
 }
@@ -245,17 +252,17 @@ function menu(){
 function reopen(){if(closed.length)add(closed.pop());else toast('Nenhuma aba fechada.')}
 /*AETHER*/
 function eraseJobs(){if(confirm('Remover os registros encerrados? Os arquivos serão mantidos.'))post('eraseJobs')}
-function shortcut(k,shift){
+function shortcut(k,shift){if(k===65&&shift)return tabSearch();
  if(k>=49&&k<=57){let t=k===57?tabs.at(-1):tabs[k-49];if(t)select(t.id);return}
  if(k===33||k===34)return shortcut(9,k===33);
  switch(k){case 76:post('focus');addr.focus();addr.select();break;case 84:shift?reopen():add();break;case 87:closeTab(selected);break;case 68:favorite();break;case 72:quick('history');break;case 74:quick('jobs');break;case 66:quick('stars');break;case 78:post('private');break;case 37:backHome();break;case 39:act('next');break;case 116:act('reload');break;case 9:select(tabs[(tabs.indexOf(cur())+(shift?-1:1)+tabs.length)%tabs.length].id)}
 }
-onkeydown=e=>{if(e.ctrlKey&&[33,34,49,50,51,52,53,54,55,56,57].includes(e.keyCode)){e.preventDefault();shortcut(e.keyCode)}if(e.key==='Escape'&&panel)select(selected)};
+onkeydown=e=>{if(e.ctrlKey&&!e.altKey&&e.shiftKey&&e.keyCode===65){e.preventDefault();tabSearch();return}if(e.ctrlKey&&!e.altKey&&[33,34,49,50,51,52,53,54,55,56,57].includes(e.keyCode)){e.preventDefault();shortcut(e.keyCode)}if(e.key==='Escape'&&panel)select(selected)};
 bridge.addEventListener('message',({data:m})=>{
  extraEvent(m);if(m.event==='init'){
- priv=m.priv;let d=m.data;
- prefs={gradient:true,shield:true,game:true,battery:true,clock:true,notify:true,queue:3,limit:0,accent:'#6fe4d1',theme:'Noite',motion:true,askDownload:true,warm:true,restore:false,eco:true,minutes:5,zoom:100,strict:false,assistant:false,...d.prefs};
- stars=Array.isArray(d.stars)?d.stars.filter(v=>v&&typeof v.url==='string'):[];historyRows=Array.isArray(d.history)?d.history.filter(v=>v&&typeof v.url==='string'):[];d.session=Array.isArray(d.session)?d.session.filter(u=>typeof u==='string'&&/^https?:/i.test(u)):[];theme();
+ priv=m.priv;let d=m.data;icons.clear();if(!priv&&Array.isArray(d.icons))for(let item of d.icons.slice(-250))if(Array.isArray(item)&&typeof item[0]==='string'&&typeof item[1]==='string'&&item[1].length<8000&&/^[A-Za-z0-9+/]+=*$/.test(item[1]))icons.set(...item.slice(0,2));
+ prefs={engine:'Google',easylist:true,easyprivacy:true,gradient:true,shield:true,game:true,battery:true,clock:true,notify:true,queue:3,limit:0,accent:'#6fe4d1',theme:'Noite',motion:true,askDownload:true,warm:true,restore:false,eco:true,minutes:5,zoom:100,strict:false,assistant:false,...d.prefs};
+ stars=Array.isArray(d.stars)?d.stars.filter(v=>v&&validLink(v.url)):[];historyRows=Array.isArray(d.history)?d.history.filter(v=>v&&validLink(v.url)):[];d.session=Array.isArray(d.session)?d.session.filter(u=>typeof u==='string'&&/^https?:/i.test(u)):[];theme();
  if(!priv&&d.session.length&&(prefs.restore||m.unclean||d.workspace?.some(w=>w?.pin))){
  d.session.forEach((u,i)=>{let w=d.workspace?.[i]||{};if(w.pin||prefs.restore||m.unclean)Object.assign(add(u,'web',false),{pin:!!w.pin,group:String(w.group||''),color:w.color})})}
  if(m.incoming)add(m.incoming);else if(tabs.length)select(tabs[0].id);else add();
@@ -271,13 +278,13 @@ bridge.addEventListener('message',({data:m})=>{
  if(m.event==="import"){let n=0;for(let item of m.items){let list=item.kind==="stars"?stars:historyRows;if(!list.some(v=>v.url===item.url)){list.push(item);n++}}historyRows.sort((a,b)=>b.date-a.date);historyRows.length=Math.min(2000,historyRows.length);persist();toast(n+" itens importados.")}
  if(m.event==='icon'){
  let t=tabs.find(v=>v.id===m.id);
- if(t&&t.url===m.page&&typeof m.png==='string'&&/^[A-Za-z0-9+/]+=*$/.test(m.png)){t.icon=m.png;tabstrip()}return
+ if(t&&t.url===m.page&&typeof m.png==='string'&&/^[A-Za-z0-9+/]+=*$/.test(m.png)){t.icon=m.png;rememberIcon(t);tabstrip()}return
  }
  if(m.event==='update'){
- update=m;$('#notice').hidden=m.state!=='available';
- if(m.state==='changed')page('about');
+ updateGate(m);update=m;$('#notice').hidden=m.state!=='available';
+ if(!m.required&&m.state==='changed')page('about');
  else if(cur()?.type==='about'&&!panel)about();
- else if(m.state==='available'&&announcedBuild!==(m.offer?.build||m.offer?.version))toast('Atualização disponível. Clique em Atualizar para ver as novidades.');
+ else if(!m.required&&m.state==='available'&&announcedBuild!==(m.offer?.build||m.offer?.version))toast('Atualização disponível. Clique em Atualizar para ver as novidades.');
  if(m.state==='available')announcedBuild=m.offer?.build||m.offer?.version;
  return
  }
@@ -296,7 +303,7 @@ bridge.addEventListener('message',({data:m})=>{
  let t=tabs.find(t=>t.id===m.id);if(!t||t.type!=='web')return;
  let prev=t.url;
  for(let k of ['loading','back','next','title','sleep','mute'])t[k]=m[k];
- if(m.url){if(m.url!==t.url)t.icon='';t.url=m.url;}
+ if(m.url){if(m.url!==t.url){t.icon='';if(hostOf(m.url)!==hostOf(t.url))t.blocked=0}t.url=m.url;}
  if(m.visit&&m.url&&!priv&&!prefs.noHistory){
  historyRows=historyRows.filter(r=>r.url!==m.url);
  historyRows.unshift({url:m.url,title:m.title.slice(0,200),date:Date.now()});historyRows.length=Math.min(historyRows.length,2000);

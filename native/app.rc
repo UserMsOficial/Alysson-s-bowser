@@ -3,8 +3,8 @@
 101 RCDATA "packed.html"
 102 RCDATA "release.json"
 1 VERSIONINFO
-FILEVERSION 1,0,0,10105
-PRODUCTVERSION 1,0,0,10105
+FILEVERSION 1,0,0,10106
+PRODUCTVERSION 1,0,0,10106
 FILEOS 0x40004
 FILETYPE 1
 BEGIN
@@ -24,3 +24,6 @@ BEGIN
   VALUE "Translation", 0x416, 1200
  END
 END
+103 RCDATA "../build/easylist.domains"
+104 RCDATA "../build/easyprivacy.domains"
+105 RCDATA "../build/resources.sha"

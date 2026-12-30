@@ -15,7 +15,7 @@ bool runtimeTest(const fs::path& folder){
  auto tab=make_shared<Tab>();tab->id=1;
  const bool files=folder.filename()=="downloads";
  base=folder.parent_path();
- int stage=0;
+ int stage=0;bool cookieOK=false;Ptr<ICoreWebView2CookieManager> cm;
  auto status=[](HRESULT hr){if(FAILED(hr)){cerr<<"WebView2 HRESULT "<<std::hex<<hr<<endl;PostQuitMessage(1);return false;}return true;};
  auto opts=new Options;
  auto result=start(nullptr,(folder.parent_path()/L"profile").c_str(),opts,CB(CreateCoreWebView2EnvironmentCompletedHandler,[&](HRESULT hr,Env* e){
@@ -46,7 +46,17 @@ bool runtimeTest(const fs::path& folder){
     view->add_NavigationCompleted(CB(NavigationCompletedEventHandler,[](View*,ICoreWebView2NavigationCompletedEventArgs*a){
       BOOL success=0;a->get_IsSuccess(&success);COREWEBVIEW2_WEB_ERROR_STATUS err{};a->get_WebErrorStatus(&err);cout<<"Navigation completed: "<<success<<" status="<<err<<endl;
     }),&token);
-    status(view->Navigate(L"https://files.example/index.html"));
+    auto cookies=AS(view,ICoreWebView2_2);if(!cookies||!status(cookies->get_CookieManager(&cm)))return;
+    prefs["sites"]["alpha.example"]["cookies"]=true;
+    for(auto host:{L"www.alpha.example",L"notalpha.example"}){
+     Ptr<ICoreWebView2Cookie> item;
+     if(!status(cm->CreateCookie(L"test",L"1",host,L"/sub",&item))||!status(cm->AddOrUpdateCookie(item.Get())))return;
+    }
+    tab->site="www.alpha.example";
+    status(cm->GetCookies(L"",CB(GetCookiesCompletedHandler,[&](HRESULT h,ICoreWebView2CookieList* list){
+     UINT n=0;if(!status(h)||!list||FAILED(list->get_Count(&n))||n<2){PostQuitMessage(1);return;}
+     purgeSite(tab);stage=-1;
+    })));
     return;
    }
    status(profile->AddBrowserExtension(folder.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[&](HRESULT h,Ext* item){
@@ -64,7 +74,20 @@ bool runtimeTest(const fs::path& folder){
  MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
   if(msg.hwnd==win&&msg.message==WM_APP){unique_ptr<function<void()>> fn((function<void()>*)msg.lParam);(*fn)();continue;}
   if(msg.message==WM_TIMER&&msg.wParam==912){cerr<<"Timeout stage="<<stage<<" jobs="<<jobs.size()<<endl;break;}
-  if(msg.message==WM_TIMER&&msg.wParam==913&&int(jobs.size())>stage){
+  if(msg.message==WM_TIMER&&msg.wParam==913&&stage==-1&&!pendingPurge){
+   stage=-2;
+   status(cm->GetCookies(L"",CB(GetCookiesCompletedHandler,[&](HRESULT h,ICoreWebView2CookieList* list){
+    UINT n=0;if(!status(h)||!list||FAILED(list->get_Count(&n))){PostQuitMessage(1);return;}
+    for(UINT i=0;i<n;i++){Ptr<ICoreWebView2Cookie> item;list->GetValueAtIndex(i,&item);
+     auto host=READ(item,Domain);if(host=="www.alpha.example"){PostQuitMessage(1);return;}
+     if(host=="notalpha.example")cookieOK=true;
+    }
+    if(!cookieOK){PostQuitMessage(1);return;}
+    cout<<"Subdomain cookie cleanup and isolation OK"<<endl;
+    stage=0;status(tab->v->Navigate(L"https://files.example/index.html"));
+   })));
+  }
+  if(msg.message==WM_TIMER&&msg.wParam==913&&stage>=0&&int(jobs.size())>stage){
    auto op=jobs.at(stage).op;State st{};static int printed=-1;if(printed!=stage){cout<<"Download event stage "<<stage<<endl;printed=stage;}op->get_State(&st);
    if(st==COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED){Reason r{};op->get_InterruptReason(&r);cerr<<"Interrupted stage "<<stage<<" reason="<<r<<endl;break;}
    if(st==COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED){
@@ -105,6 +128,11 @@ int main(int argc,char** argv){
   }
   auto dir=fs::absolute(L"Simulacao");
   base=dir;J snapshot={{"stars",J::array({"test"})},{"history",J::array()},{"prefs",J::object()}};require(writeJson(base/L"state.bak",snapshot));ofstream(base/L"state.json")<<"{";restoreProfile();require(recovered&&saved==snapshot);require(matchesDomain(domain("https://a.example.org:443/test"),{"example.org"})&&!matchesDomain("badexample.org",{"example.org"}));cout<<"Backup restore and domain rules OK"<<endl;
+  saved["stars"].push_back("second");commitProfile();
+  require(readState(base/L"state.bak")==snapshot&&readState(base/L"state.json")==saved);
+  require(readSmall(base/L"state.json",8192).find("second")==string::npos);
+  require(!http("https://user:password@example.org")&&!http("javascript:alert(1)")&&http("https://example.org/"));
+  cout<<"DPAPI, previous generation and URL validation OK"<<endl;
   auto cfg=readChannel("canal.json");pin(cfg);
   auto meta=readSmall(dir/"update.json",65536),sig=readSmall(dir/"update.sig",512);
   verify(cfg,meta,sig);

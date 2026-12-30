@@ -1,0 +1,123 @@
+const providers={Google:'https://www.google.com/search?q=',DuckDuckGo:'https://duckduckgo.com/?q=',Bing:'https://www.bing.com/search?q=',Brave:'https://search.brave.com/search?q='};
+function searchUrl(term){return (Object.hasOwn(providers,prefs.engine)?providers[prefs.engine]:providers.Google)+encodeURIComponent(term)}
+function addressLabel(){return 'Pesquisar com '+(Object.hasOwn(providers,prefs.engine)?prefs.engine:'Google')+' ou digitar endereço'}
+const light=matchMedia('(prefers-color-scheme: light)');
+light.addEventListener('change',()=>{if(ready)theme()});
+const normalize=s=>String(s).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const aliases=['senha login credenciais password','clima cidade temperatura previsao tempo meteorologia','escuro claro tema modo windows aparencia','motor busca pesquisa buscador google duckduckgo bing brave','cookies permissao permissoes site dominio','rastreadores bloqueador anuncios shield publicidade adblock','transferencias baixar pasta downloads arquivos','favoritos bookmarks importar marcadores','memoria ram suspender desempenho economia bateria jogo','personalizar cores cor destaque degrade','painel lateral discord spotify whatsapp chatgpt','fundo parede imagem wallpaper','versao atualizar atualizacoes update','diagnostico log logs erro falha','rede dns conexao internet','som audio silencioso','atalho atalhos teclado','extensao extensoes complemento plugins'];
+function similar(word,term){
+ if(word.includes(term))return true;
+ if(term.length<5||Math.abs(term.length-word.length)>1)return false;
+ let i=0,j=0,err=0;
+ while(i<word.length&&j<term.length){
+  if(word[i]===term[j]){i++;j++;continue}
+  if(++err>1)return false;
+  if(word.length>=term.length)i++;
+  if(word.length<=term.length)j++;
+ }
+ return err+(word.length-i)+(term.length-j)<=1
+}
+function filterOptions(){
+ const input=$('#settingsSearch'),terms=normalize(input.value).split(' ').filter(Boolean);
+ let group=null,count=0,heading='';
+ for(let el of $('#options').children){
+  if(el.tagName==='H3'){group=el;heading=el.textContent;el.hidden=true;continue}
+  let txt=normalize(heading+' '+el.textContent),words=txt.split(' ');
+  let hits=terms.every(q=>txt.includes(q)||words.some(w=>similar(w,q))||aliases.some(a=>{
+   let keys=a.split(' ');return keys.some(w=>similar(w,q))&&keys.some(w=>words.includes(w))
+  }));
+  el.hidden=!hits;
+  if(hits){count++;if(group)group.hidden=false}
+  if(el.tagName==='DETAILS'&&el.id!=='memory')el.open=hits&&!!terms.length
+ }
+ $('#found').textContent=terms.length?(count?count+' opções':'Nenhum resultado. Tente outra palavra.'):'';
+}
+async function bookmarks(file){
+ if(!file||priv)return;
+ if(file.size>8*1024*1024)return toast('Selecione um HTML de até 8 MB.');
+ try{
+  const raw=await file.text();
+  const template=document.createElement('template');
+  template.innerHTML=raw;
+  const known=new Set(stars.map(s=>s.url));let n=0;
+  for(let a of template.content.querySelectorAll('a[href]')){
+   if(stars.length>=5000)break;
+   let url=a.getAttribute('href');if(!validLink(url)||url.length>2048||known.has(url))continue;
+   known.add(url);stars.push({url,title:a.textContent.trim().slice(0,200),date:Date.now()});n++;
+  }
+  persist();toast(n+' favoritos importados • '+stars.length+' no total')
+ }catch{toast('Não foi possível ler os favoritos.')}
+}
+function validLink(url){try{let a=new URL(url);return typeof url==='string'&&/^https?:\/\//.test(url)&&!a.username&&!a.password&&url.length<=16384}catch{return false}}
+function hostOf(url){try{return new URL(url).hostname}catch{return ''}}
+let icons=new Map;
+function rememberIcon(t){
+ if(priv||prefs.noHistory)return;
+ let host=hostOf(t.url);if(!host||t.icon.length>90000)return;
+ let image=new Image;image.onload=()=>{
+  if(priv||prefs.noHistory||!historyRows.some(a=>hostOf(a.url)===host)&&!stars.some(a=>hostOf(a.url)===host))return;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=24;canvas.getContext('2d').drawImage(image,0,0,24,24);
+  icons.delete(host);icons.set(host,canvas.toDataURL().split(',')[1]);if(icons.size>250)icons.delete(icons.keys().next().value);persistLater()
+ };image.src='data:image/png;base64,'+t.icon
+}
+function siteIcon(b,url){
+ const host=hostOf(url),icon=icons.get(host)||tabs.find(t=>t.icon&&hostOf(t.url)===host)?.icon;
+ let mark=document.createElement('span');mark.className='siteMark';mark.textContent=(host.replace(/^www\./,'')[0]||'•').toUpperCase();
+ if(icon&&/^[A-Za-z0-9+/]+=*$/.test(icon)){let img=new Image;img.alt='';img.src='data:image/png;base64,'+icon;img.onerror=()=>img.remove();mark.append(img)}
+ b.prepend(mark)
+}
+function tabSearch(){
+ let rail=$('#rail');rail.replaceChildren();rail.hidden=false;panel='tabSearch';
+ const query=document.createElement('input');query.placeholder='Buscar aba pelo título ou endereço';query.setAttribute('aria-label',query.placeholder);query.className='hint';rail.append(query);
+ let found=[];function refresh(){
+  while(rail.lastChild&&rail.lastChild!==query)rail.lastChild.remove();if(!query.isConnected)rail.append(query);found=tabs.filter(t=>normalize([t.group,t.title,t.url,names[t.type]].join(' ')).includes(normalize(query.value)));
+  for(const t of found){let b=document.createElement('button');b.className='hint';b.textContent=t.title||t.url||names[t.type];siteIcon(b,t.url);b.onclick=()=>select(t.id);rail.append(b)}
+  layout()
+ }
+ query.oninput=refresh;query.onkeydown=e=>{if(e.key==='Enter'&&found[0])select(found[0].id)};
+ refresh();post('focus');query.focus()
+}
+function tabKeys(e){
+ if(e.altKey||e.ctrlKey)return;
+ let node=e.target.closest('.tab');if(!node)return;
+ let n=tabs.findIndex(t=>t.id===+node.dataset.id);
+ if(e.key==='Delete')closeTab(tabs[n].id);
+ else if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','End','Enter',' '].includes(e.key)){
+  let i=e.key==='Home'?0:e.key==='End'?tabs.length-1:(n+(['ArrowRight','ArrowDown'].includes(e.key)?1:['ArrowLeft','ArrowUp'].includes(e.key)?-1:0)+tabs.length)%tabs.length;
+  select(tabs[i].id)
+ }else return;
+ e.preventDefault();$('.sel')?.focus()
+}
+strip.addEventListener('keydown',tabKeys);
+function exceptionFor(host){return String(prefs.allow||'').toLowerCase().split(/\s+/).find(h=>h&&(h===host||host.endsWith('.'+h)))}
+function showShield(){
+ let t=cur(),h=hostOf(t?.url),b=$('#shieldButton');
+ b.hidden=!h||t.type!=='web';if(b.hidden)return;
+ let disabled=exceptionFor(h)||!prefs.shield;
+ b.lastElementChild.textContent=disabled?'–':String(t.blocked||0);
+ b.title='Aether Shield · '+(disabled?'desativado':(t.blocked||0)+' bloqueios')+' · '+h
+}
+function shieldMenu(){
+ let t=cur(),h=hostOf(t.url),exception=exceptionFor(h),r=$('#rail');
+ if(panel==='shield')return select(selected);
+ if(!h)return;
+ r.replaceChildren();panel='shield';r.hidden=false;
+ let name=document.createElement('strong');name.textContent='Aether Shield · '+h+' · '+(t.blocked||0)+' bloqueios';r.append(name);
+ let b=document.createElement('button');b.textContent=!prefs.shield?'Ativar proteção global':exception?'Reativar em '+exception:'Desativar neste site';
+ b.onclick=()=>{
+  if(!prefs.shield)configure('shield',true);
+  else{let domains=String(prefs.allow||'').trim().toLowerCase().split(/\s+/).filter(Boolean);configure('allow',exception?domains.filter(d=>d!==exception).join('\n'):[...domains,h].join('\n'))}
+  select(t.id);showShield();act('reload')
+ };r.append(b);
+ let close=document.createElement('button');close.textContent='Fechar';close.onclick=()=>select(selected);r.append(close);layout()
+}
+function updateGate(m){
+ let d=$('#gate');if(!m.required){if(d.open)d.close();return}
+ if(!d.open){persist();d.showModal()}
+ document.getElementById("gateStatus").textContent="";let busy=m.state==='downloading'||m.state==='checking';
+ $('#gateMessage').textContent=m.state==='error'?'Não foi possível verificar ou instalar a atualização. Confira sua conexão e tente novamente.':m.state==='transfers'?'Aguarde a conclusão das transferências ou cancele os downloads pendentes.':busy?'Verificando os arquivos da atualização…':'Para continuar, atualize e reinicie o navegador. O perfil será mantido.';
+ $('#gateNotes').replaceChildren();
+ for(let text of m.offer?.notes||[]){let el=document.createElement('li');el.textContent=text;$('#gateNotes').append(el)}
+ $('#gateApply').disabled=busy;$('#gateCancel').hidden=m.state!=='transfers';
+ $('#gateApply').textContent=m.state==='error'?'Tentar novamente':'Atualizar e reiniciar'
+}

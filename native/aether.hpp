@@ -10,20 +10,7 @@ bool writeJson(fs::path path,const J& data){
  ofstream out(tmp,ios::binary);out<<dump(data);out.close();
  return out&&MoveFileEx(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
 }
-void restoreProfile(){
- for(auto f:{L"state.json",L"state.bak"}){
-  ifstream in(base/f,ios::binary);if(!in)continue;
-  auto j=J::parse(in,nullptr,false);
-  if(j.is_object()&&j.contains("prefs")&&j["prefs"].is_object()&&j["history"].is_array()&&j["stars"].is_array()){
-   saved=move(j);recovered=wstring(f)==L"state.bak";break;
-  }
-  in.close();if(!priv)CopyFileW((base/f).c_str(),(base/(wstring(f)+L".damaged")).c_str(),TRUE);
-  trace("Perfil inválido, procurando cópia.");
- }
- if(priv)return;
- auto marker=base/L"session.open";
- unclean=fs::exists(marker);ofstream(marker)<<"1";
-}
+#include "profile.hpp"
 void registerBrowser(){
  if(priv||recovery||!fs::exists(exe.parent_path()/L"Manutencao.exe"))return;
  auto put=[](wstring k,wstring n,wstring s){
@@ -71,6 +58,7 @@ void rules(){
  }return r;};
  extraRules=parse(prefs.value("filters",""));exceptions=parse(prefs.value("allow",""));
 }
+#include "shield_rules.hpp"
 int ads=0,trackers=0;
 void shield(Ptr<View> v,weak_ptr<Tab> weak){
  static const set<string> adHosts={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","securepubads.g.doubleclick.net","ads.youtube.com","adnxs.com","amazon-adsystem.com","adsystem.com","adform.net","adsrvr.org","ads-twitter.com","advertising.com","pubmatic.com","openx.net","rubiconproject.com","smartadserver.com","taboola.com","outbrain.com","criteo.com","criteo.net","casalemedia.com","yieldmo.com","bidswitch.net","sharethrough.com","adroll.com","teads.tv","moatads.com","media.net","ad.doubleclick.net","zedo.com","ads.yahoo.com","ads.linkedin.com","adserver.com","mgid.com","adzerk.net","popads.net","propellerads.com","indexexchange.com","adsmoloco.com","adsafeprotected.com","doubleverify.com","adtech.de","undertone.com","revcontent.com","adcolony.com","unityads.unity3d.com"};
@@ -81,20 +69,16 @@ void shield(Ptr<View> v,weak_ptr<Tab> weak){
   auto t=weak.lock();if(!t||!prefs.value("shield",true)||matchesDomain(t->site,exceptions))return;
   Ptr<ICoreWebView2WebResourceRequest> req;a->get_Request(&req);if(!req)return;
   auto uri=READ(req,Uri),host=domain(uri);if(host.empty()||host==t->site)return;
-  bool ad=matchesDomain(host,adHosts)||matchesDomain(host,extraRules);
-  if(!ad&&!matchesDomain(host,metrics)&&!uri.starts_with("https://www.facebook.com/tr/")&&!uri.starts_with("https://www.facebook.com/tr?"))return;
+  static const Domains easy(103),privacyList(104);
+  bool ad=(prefs.value("easylist",true)&&easy.has(host))||matchesDomain(host,adHosts)||matchesDomain(host,extraRules);
+  if(!ad&&!(prefs.value("easyprivacy",true)&&privacyList.has(host))&&!matchesDomain(host,metrics)&&!uri.starts_with("https://www.facebook.com/tr/")&&!uri.starts_with("https://www.facebook.com/tr?"))return;
   Ptr<ICoreWebView2WebResourceResponse> res;
   if(SUCCEEDED(env->CreateWebResourceResponse(nullptr,403,L"Blocked by Aether",L"Cache-Control: no-store",&res))&&SUCCEEDED(a->put_Response(res.Get()))){
-   if(ad)++ads;else ++trackers;++t->blocked;
+   if(ad)++ads;else ++trackers;++t->blocked;SetTimer(win,15,200,nullptr);
   }
  }),&tok);
 }
-void purgeSite(Ref t){
- if(!t->v||t->site.empty()||priv)return;
- auto sites=prefs.value("sites",J::object());if(!sites.contains(t->site)||!sites[t->site].value("cookies",false))return;
- auto api=AS(t->v,ICoreWebView2_2);Ptr<ICoreWebView2CookieManager> cookies;
- if(api&&SUCCEEDED(api->get_CookieManager(&cookies)))cookies->DeleteCookiesWithDomainAndPath(nullptr,wide(t->site).c_str(),nullptr);
-}
+#include "site_rules.hpp"
 void tasks(){
  J list=J::array();Ptr<ICoreWebView2ProcessInfoCollection> all;
  if(SUCCEEDED(env->GetProcessInfos(&all))){

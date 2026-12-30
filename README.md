@@ -19,3 +19,11 @@ Quem já usa o canal atual desde a compilação 10103 pode abrir **Menu → Sobr
 ## Distribuição
 
 A atualização valida uma assinatura do manifesto e o SHA-256 do aplicativo. A instalação usa o perfil do usuário. Não há certificado Authenticode nesta edição. Mantenha as proteções do Windows ativadas. Consulte as notas e os arquivos atuais em Releases.
+
+## Ajustes da Beta 1.0 • compilação 10106
+
+A janela principal verifica o canal ao iniciar e depois a cada seis horas. Se uma compilação posterior for autenticada, use Atualizar e reiniciar para continuar. A versão anterior ainda usa o fluxo anterior para receber a 10106.
+
+Use Ctrl+Shift+A para pesquisar abas e o campo de Configurações para localizar recursos. Os favoritos de Chrome, Edge e Firefox são importados a partir de um arquivo HTML exportado pelo navegador de origem. Os ícones das sugestões são armazenados localmente após visitar os sites.
+
+O Aether Shield inclui um subconjunto das regras de domínio da EasyList e da EasyPrivacy. Consulte native/LICENSES.txt para atribuição e native/Guia.txt para opções de privacidade e limites do runtime. Em computadores sem acesso ao WebView2 Evergreen, a instalação exige o suporte da administração de TI.

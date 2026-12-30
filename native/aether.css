@@ -20,3 +20,26 @@ main,#rail{margin-left:calc(var(--inset) + var(--dock))}
 details{padding:12px 0}summary{cursor:pointer;color:var(--accent)}
 textarea{width:100%;background:var(--panel);border:1px solid var(--stroke);border-radius:10px;padding:10px;color:var(--fg)}
 #home>section{max-width:95%}
+.settingsSearch{display:flex;gap:10px;align-items:center;border:1px solid var(--stroke);border-radius:14px;padding:6px 16px;margin-top:22px;background:var(--panel)}
+.settingsSearch:focus-within{border-color:var(--accent)}
+.settingsSearch span{font-size:23px;color:var(--accent)}
+.settingsSearch input{background:none;border:0;outline:none}
+#shieldButton{display:flex;align-items:center;gap:4px;font:600 12px 'Segoe UI',sans-serif;color:var(--accent)}
+.siteMark{width:17px;height:17px;display:inline-grid;place-items:center;vertical-align:middle;border-radius:5px;background:var(--stroke);margin-right:10px;font-size:11px;color:var(--accent);position:relative}
+.siteMark:has(img){color:transparent;background:transparent}
+.siteMark img{position:absolute;inset:0;width:100%;height:100%}
+.light{--fg:#152032;--muted:#4e6076;--stroke:#14264220;color-scheme:light}
+.light h3,.light summary,.light #clock,.light #shieldButton,.light #ai,.light .settingsSearch span,.light #dock button{color:color-mix(in srgb,var(--accent) 45%,#071933)}
+.light .tab.sel,.light .tab:hover,.light button:hover,.light .chosen{background:#172b4912;color:var(--fg)}
+.light .tab.sel{background:var(--panel)}
+.light .primary,.light #notice,.light #installStore{color:#102030}
+.light #home[style*="url"] h1,.light #home[style*="url"] small{color:white}
+.light option{background:#fff;color:#192336}
+.tab:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#gate{padding:32px;max-width:min(560px,90vw);max-height:88vh;border:1px solid var(--stroke);border-radius:22px;background:var(--panel);color:var(--fg)}
+#gate::backdrop{background:#070b13df}
+#gate h2{margin-top:12px}
+#gateNotes{max-height:36vh;overflow:auto;color:var(--muted);line-height:1.55;padding-left:22px}
+#gateNotes li{margin:8px 0}
+#gate .row{flex-wrap:wrap}
+#gateStatus{color:var(--fg);font-weight:600}

@@ -9,6 +9,9 @@ unzip -op build/sdk.zip runtimes/win-x64/native/WebView2Loader.dll >build/WebVie
 curl --fail --location --proto '=https' 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -o build/setup.exe
 echo '#include <eventtoken.h>' >build/EventToken.h
 cp -r /usr/include/nlohmann build/
+for list in easylist easyprivacy; do
+  curl --fail --retry 3 --location --proto "=https" --max-filesize 12000000 "https://easylist.to/easylist/$list.txt" -o "build/$list"
+done
 CXX=x86_64-w64-mingw32-g++-posix
 x86_64-w64-mingw32-gcc-posix -Os -c native/miniz/miniz.c -o build/mz.o
 $CXX -std=c++20 -Os -DNDEBUG -Ibuild -c native/main.cpp -o build/main.o

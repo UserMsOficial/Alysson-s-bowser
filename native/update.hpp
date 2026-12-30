@@ -64,11 +64,16 @@ J readChannel(fs::path path){
 string lastVerified;
 int notified=0;
 void event(string state){
+ if(state=="available"&&offer.is_object()&&!locked){
+  locked=true;if(full)fullscreen();resize();
+  if(shell&&shell->c)shell->c->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
+ }
+
  if(state=="available"&&offer.is_object()&&offer.value("build",0)>notified){
   notified=offer.value("build",0);
   if(GetForegroundWindow()!=win){FLASHWINFO f{sizeof(f),win,FLASHW_TRAY,4,0};FlashWindowEx(&f);}
  }
- send({{"event","update"},{"state",state},{"current",release},{"offer",offer},{"repo",channel.value("repo","")}});
+ send({{"event","update"},{"required",locked},{"state",state},{"current",release},{"offer",offer},{"repo",channel.value("repo","")}});
 }
 void configure(){
  if(busy||priv||recovery)return;
@@ -83,7 +88,7 @@ void configure(){
   auto msg=wide("Confiar no editor de "+next.at("repo").get<string>()+"?\n\nChave SHA-256\n"+hex(digest(decode(next.at("key"))))+"\n\nEste canal poderá distribuir programas para seu computador. Confirme a origem e a chave com o editor antes de aceitar.");
   if(MessageBox(win,msg.c_str(),brand,MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)!=IDYES)return;
   ofstream out(base/L"canal.json",ios::binary);out<<dump(next);out.close();require(bool(out));
-  channel=next;offer=J();event("idle");SetTimer(win,7,3000,nullptr);
+  channel=next;offer=J();event("idle");SetTimer(win,7,21600000,nullptr);
  }catch(...){toast("O arquivo de canal não pôde ser validado.");}
 }
 void install(string bytes,string meta,string signature){
@@ -109,7 +114,7 @@ void check(bool download=false,bool silent=false){
  if(download){
   for(auto& j:jobs){COREWEBVIEW2_DOWNLOAD_STATE state{};BOOL resume=FALSE;
    j.op->get_State(&state);j.op->get_CanResume(&resume);
-   if(resume||state==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS){toast("Conclua ou cancele as transferências pendentes antes de atualizar.");return;}
+   if(resume||state==COREWEBVIEW2_DOWNLOAD_STATE_IN_PROGRESS){event("transfers");toast("Conclua ou cancele as transferências pendentes antes de atualizar.");return;}
   }
  }
  busy=true;if(!silent)event(download?"downloading":"checking");
@@ -132,7 +137,7 @@ void check(bool download=false,bool silent=false){
    auto info=J::parse(data);require(info.at("repo")==repo&&info.at("build").is_number_integer()&&info.at("version").is_string()&&info.at("notes").is_array());
    string bytes;
    if(download){
-    require(info==prior&&info.at("build").get<int>()>current);
+    require(info.at("build").get<int>()>current&&info.at("build").get<int>()>=prior.at("build").get<int>());
     bytes=get(repo,"Alysson.exe",64*1024*1024);
     require(hex(digest(bytes))==info.at("appSha256").get<string>());
    }
@@ -142,10 +147,13 @@ void check(bool download=false,bool silent=false){
      ofstream out(base/L"canal.json",ios::binary);out<<dump(trusted);out.close();if(!out){event("error");return;}
      channel=trusted;
     }
-    if(download){lastVerified.clear();install(move(bytes),move(data),move(signature));return;}
+    if(download){offer=info;lastVerified.clear();install(move(bytes),move(data),move(signature));return;}
     lastVerified=data;
-    if(info.at("build").get<int>()>current){offer=info;event("available");}
-    else{offer=J();event("current");}
+    if(info.at("build").get<int>()>current){
+     J record={{"meta",data},{"sig",J::array()}};for(unsigned char c:signature)record["sig"].push_back(int(c));
+     writeJson(base/L"pending-update.json",record);
+     offer=info;event("available");}
+    else{locked=false;DeleteFileW((base/L"pending-update.json").c_str());offer=J();event("current");}
    });
   }catch(NoRelease&){defer([silent]{busy=false;if(!silent){lastVerified.clear();offer=J();event("empty");}});}
   catch(...){defer([silent]{busy=false;if(!silent){lastVerified.clear();event("error");}trace("Falha de rede ou assinatura da atualizacao");});}
@@ -160,12 +168,24 @@ void init(){
   try{auto local=readChannel(path);pin(local);require(local.at("repo")==official);channel=local;break;}catch(...){trace("Canal local ignorado. A chave nao corresponde ao aplicativo.");}
  }
 }
+bool knownUpdate(){
+ try{
+  auto file=base/L"pending-update.json";if(!fs::exists(file))return false;
+  auto record=J::parse(readSmall(file,512*1024));string meta=record.at("meta"),sig;
+  for(auto&b:record.at("sig"))sig+=char(b.get<int>());
+  pin(channel);verify(channel,meta,sig);auto info=J::parse(meta);
+  if(info.at("repo")==official&&info.at("build").get<int>()>release.at("build").get<int>()){offer=info;return true;}
+  DeleteFileW(file.c_str());
+ }catch(...){trace("Aviso de atualização inválido.");}
+ return false;
+}
 void ready(){
  if(priv||recovery)return;
  int last=0;ifstream prev(base/L"build.txt");prev>>last;prev.close();
  int n=release.at("build");
  event(last>0&&last<n?"changed":"idle");
  ofstream(base/L"build.txt")<<n;
- if(!channel.empty())SetTimer(win,7,3000,nullptr);
+ if(knownUpdate())event("available");
+ if(!channel.empty()){SetTimer(win,7,21600000,nullptr);check(false,true);}
 }
 }

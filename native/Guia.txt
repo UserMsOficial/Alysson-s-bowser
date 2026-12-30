@@ -18,7 +18,7 @@ Em Downloads, escolha a pasta padrão e ative ou desative a pergunta antes de sa
 Ctrl+Shift+N abre a janela privada. Downloads permanecem no disco. A janela privada não oculta a conexão dos sites ou da rede.
 Em Configurações, escolha o nível de prevenção de rastreamento, o registro do histórico local e o bloqueio de novos pedidos de localização, câmera, microfone e notificações. Para revogar autorizações anteriores, redefina permissões e ajustes. Páginas abertas podem exigir recarregamento.
 O histórico local e as abas da sessão são listas diferentes. Limpar histórico ao sair descarta as duas no encerramento normal. O cache e os dados dos sites podem ser excluídos separadamente. A exclusão dos dados dos sites pode encerrar sessões.
-O perfil fica em %LOCALAPPDATA%\AlyssonBrowser. O arquivo state.json contém preferências, histórico local, favoritos e abas salvas em texto simples. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
+O perfil fica em %LOCALAPPDATA%\AlyssonBrowser. O arquivo state.json contém preferências, histórico local, favoritos e abas salvas protegidas pela conta do Windows via DPAPI. Para importar o histórico e os favoritos da edição em Python, feche-a e use Configurações > Dados do navegador anterior.
 
 Extensões
 Na Chrome Web Store, abra a página de uma extensão e clique em Instalar extensão na barra do Aether. Confira as permissões antes de aceitar. O navegador valida a assinatura da loja e o ID. Ele descarta o pacote e mantém apenas os arquivos de uso da extensão no perfil até a remoção. Arquivos locais do usuário são preservados. Algumas APIs e botões da loja dependem do navegador de origem.
@@ -28,7 +28,7 @@ O modo econômico solicita a suspensão de abas inativas. O WebView2 avalia se a
 O painel opcional do ChatGPT só carrega ao abrir. Usa uma sessão separada, sem acesso automático às abas. O serviço pode exigir login.
 
 Atualizações
-Em Menu > Sobre e atualizações, ative a consulta automática ao GitHub. Com o navegador aberto, uma janela normal verifica a cada minuto. Ao receber o aviso, salve formulários e conclua downloads. Selecione Atualizar e reiniciar e confirme. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar o aplicativo. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
+A janela principal verifica o GitHub na abertura e a cada seis horas. Quando uma atualização assinada estiver disponível, selecione Atualizar e reiniciar para continuar. Aguarde os downloads em andamento ou cancele-os. O navegador verifica a assinatura e o conteúdo do aplicativo antes de trocar o aplicativo. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
 Canal oficial: https://github.com/UserMsOficial/Alysson-s-bowser/releases
 
 Suporte
@@ -39,3 +39,10 @@ Use o botão direito sobre a aba para fixar, duplicar, agrupar por nome e cor ou
 Em Configurações, ative abas verticais e atalhos da barra lateral. Clima e pré-conexão são opcionais e fazem solicitações externas. O modo jogo e a bateria ajustam a suspensão automática. Aether Shield inclui filtros locais de terceiros e aceita domínios adicionais e exceções. Há sites com anúncios e conteúdo no mesmo domínio. A proteção depende também da reputação do WebView2.
 Em Downloads, Adicionar link usa o BITS do Windows para PDF, MP4, MP3 ou ZIP públicos por HTTPS. O servidor precisa aceitar transferências em partes. A transferência pode continuar com o navegador fechado e será conferida ao reabrir. Downloads comuns usam o WebView2 e a retomada depende da sessão. O limite de rede por aba também afeta a navegação e não controla o BITS.
 Dados do perfil incluem state.bak, downloads.json e extensions.json. Os arquivos da extensão em uso precisam permanecer disponíveis. A atualização automática de extensões é opcional e limitada a pacotes assinados instalados pela integração da Chrome Web Store com permissões compatíveis.
+
+Configurações e privacidade
+A pesquisa aceita palavras aproximadas e sem acentos. Escolha Google, DuckDuckGo, Bing ou Brave, o tema claro, escuro ou do Windows e importe favoritos de um arquivo HTML exportado pelo Chrome, Edge ou Firefox. Ctrl+Shift+A busca abas. Use as setas, Home, End e Delete com a aba em foco.
+Os ícones são guardados localmente após a visita. A primeira visita a um site antigo pode ser necessária. O escudo ao lado do endereço mostra bloqueios e permite uma exceção. As regras de domínio da EasyList e EasyPrivacy são atualizadas na compilação. Filtros cosméticos e expressões complexas não são interpretados.
+A cidade do clima é enviada ao Open-Meteo quando preenchida. A pré-conexão, se ativada, contata até dois domínios do histórico antes de abrir a página. Desative essas opções para evitar tais requisições.
+A cópia state.bak conserva a geração anterior. O perfil protegido depende da conta do Windows. Exporte dados antes de migrar de conta. O histórico de downloads e os metadados de extensões ficam em arquivos separados. Não envie esses arquivos ou logs sem revisar o conteúdo.
+Se a conexão falhar, uma atualização já verificada continua pendente. Sem aviso verificado, é possível navegar offline. O Windows deve ter o WebView2 Evergreen disponível. Em redes restritas, solicite à equipe de TI a instalação do runtime. Uma extensão pode depender de APIs ausentes. Downloads autenticados não podem ser retomados pelo BITS de outra sessão.
