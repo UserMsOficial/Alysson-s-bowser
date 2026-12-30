@@ -2,6 +2,7 @@
 namespace store {
 using namespace updates;
 bool running=false;
+bool active(){return running;}
 bool checkSignature(string_view key,string_view sig,string_view pre,string_view data){
  if(hex(digest(string(key)))!=crx3::storePin||sig.size()!=256)return false;
  CERT_PUBLIC_KEY_INFO* info=nullptr;DWORD n=0;

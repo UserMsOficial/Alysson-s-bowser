@@ -1,4 +1,4 @@
-// Only compiled as a separate console target inside the isolated test build.
+// Console target for Windows CI only. Test profiles and updates use disposable folders.
 #include "main.cpp"
 #include <iostream>
 bool runtimeTest(const fs::path& folder){
@@ -12,6 +12,9 @@ bool runtimeTest(const fs::path& folder){
  win=CreateWindowW(L"STATIC",L"Isolated extension check",WS_OVERLAPPEDWINDOW,0,0,640,480,nullptr,nullptr,GetModuleHandle(nullptr),nullptr);
  require(win);
  Ptr<Ctrl> ctrl;bool ok=false;
+ auto tab=make_shared<Tab>();tab->id=1;
+ const bool files=folder.filename()=="downloads";
+ int stage=0;
  auto status=[](HRESULT hr){if(FAILED(hr)){cerr<<"WebView2 HRESULT "<<std::hex<<hr<<endl;PostQuitMessage(1);return false;}return true;};
  auto opts=new Options;
  auto result=start(nullptr,(folder.parent_path()/L"profile").c_str(),opts,CB(CreateCoreWebView2EnvironmentCompletedHandler,[&](HRESULT hr,Env* e){
@@ -24,6 +27,16 @@ bool runtimeTest(const fs::path& folder){
    auto v=AS(view,ICoreWebView2_13);Ptr<ICoreWebView2Profile> p;
    if(!v||!status(v->get_Profile(&p))){PostQuitMessage(1);return;}
    profile=AS(p,ICoreWebView2Profile7);if(!profile){PostQuitMessage(1);return;}
+   if(files){
+    prefs["askDownload"]=false;prefs["folder"]=utf(folder.wstring());privacy();
+    tab->c=cc;tab->v=view;tab->host=win;initWeb(tab);
+    status(view->NavigateToString(LR"HTML(<html><body><script>
+     const link=document.createElement('a');
+     link.href=URL.createObjectURL(new Blob(['Alysson transfer'],{type:'text/plain'}));
+     link.download='ordinary.txt';document.body.append(link);link.click()
+    </script></body></html>)HTML"));
+    return;
+   }
    status(profile->AddBrowserExtension(folder.c_str(),CB(ProfileAddBrowserExtensionCompletedHandler,[&](HRESULT h,Ext* item){
     if(!status(h)||!item)return;
     BOOL enabled=FALSE;item->get_IsEnabled(&enabled);
@@ -34,28 +47,54 @@ bool runtimeTest(const fs::path& folder){
   })));
  }));
  opts->Release();require(SUCCEEDED(result));SetTimer(win,912,60000,nullptr);
- MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){if(msg.message==WM_TIMER&&msg.wParam==912)break;TranslateMessage(&msg);DispatchMessageW(&msg);}
+ if(files)SetTimer(win,913,250,nullptr);
+ MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){
+  if(msg.hwnd==win&&msg.message==WM_APP){unique_ptr<function<void()>> fn((function<void()>*)msg.lParam);(*fn)();continue;}
+  if(msg.message==WM_TIMER&&msg.wParam==912)break;
+  if(msg.message==WM_TIMER&&msg.wParam==913&&int(jobs.size())>stage){
+   auto op=jobs.at(stage).op;State st{};op->get_State(&st);
+   if(st==COREWEBVIEW2_DOWNLOAD_STATE_INTERRUPTED){Reason r{};op->get_InterruptReason(&r);cerr<<"Interrupted stage "<<stage<<" reason="<<r<<endl;break;}
+   if(st==COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED){
+    auto file=fs::path(wide(READ(op,ResultFilePath)));
+    require(fs::equivalent(file.parent_path(),folder));
+    auto data=readSmall(file,100000);
+    if(stage==0){
+     require(data=="Alysson transfer");cout<<"Blob TXT download and destination OK"<<endl;
+     ++stage;
+     status(tab->v->Navigate(L"https://github.com/UserMsOficial/Alysson-s-bowser/releases/download/v1.1.0-build.10103/update.json"));
+    }else{
+     require(J::parse(data).at("build")==10103);cout<<"HTTPS download with redirects and JSON content OK"<<endl;ok=true;break;
+    }
+   }
+  }
+  TranslateMessage(&msg);DispatchMessageW(&msg);
+ }
+ jobs.clear();tab.reset();
  if(ctrl)ctrl->Close();profile.Reset();ctrl.Reset();env.Reset();DestroyWindow(win);OleUninitialize();
  return ok;
 }
 int main(int argc,char** argv){
  using namespace updates;
  try{
+  if(argc==2&&string(argv[1])=="--files"){
+   auto dir=uniquePath(fs::temp_directory_path());require(fs::create_directory(dir));ImportFolder cleanup{dir};
+   require(fs::create_directory(dir/"downloads"));require(runtimeTest(dir/"downloads"));return 0;
+  }
   if(argc==2){
    string id="gighmmpiobklfepjocnamgkkbiglidom";
-   auto crx=readSmall(argv[1],128*1024*1024);
+   auto crx=string(argv[1])=="--store"?store::fetch(id):readSmall(argv[1],128*1024*1024);
    crx3::verify(crx,id,store::checkSignature);
    cout<<"Windows CNG Chrome Web Store signature OK"<<endl;
    auto dir=uniquePath(fs::temp_directory_path());require(fs::create_directory(dir));ImportFolder cleanup{dir};
    auto folder=packages::unpackBytes(crx,dir/"files");string().swap(crx);
-   if(checkRuntime()==0){require(runtimeTest(folder));cout<<"WebView2 install, activation and removal OK"<<endl;}else cout<<"WebView2 absent; install test skipped"<<endl;
+   require(runtimeTest(folder));cout<<"WebView2 install, activation and removal OK"<<endl;
    return 0;
   }
   auto dir=fs::absolute(L"Simulacao");
   auto cfg=readChannel("canal.json");pin(cfg);
   auto meta=readSmall(dir/"update.json",65536),sig=readSmall(dir/"update.sig",512);
   verify(cfg,meta,sig);
-  auto info=J::parse(meta);require(info.at("repo")==official&&info.at("build")==10103);
+  auto info=J::parse(meta);require(info.at("repo")==official&&info.at("build").get<int>()>10103);
   auto bytes=readSmall(dir/"Alysson.exe",64*1024*1024);
   string hash=info.at("appSha256");require(hex(digest(bytes))==hash);
   auto testDir=uniquePath(fs::temp_directory_path());require(fs::create_directory(testDir));
@@ -68,7 +107,7 @@ int main(int argc,char** argv){
   require(caught&&readSmall(target,64*1024*1024)==old);
   require(replaceApp(target,bytes,hash,backup));
   require(readSmall(backup.path,64*1024*1024)==old&&readSmall(target,64*1024*1024)==bytes);
-  cout<<"Windows: signature, rejection, backup and replacement 10102 -> 10103 OK"<<endl;
+  cout<<"Windows: signature, rejection, backup and replacement OK"<<endl;
   STARTUPINFOW si{sizeof(si)};PROCESS_INFORMATION pi{};
   wstring cmd=L"\""+target.wstring()+L"\" --check";
   require(CreateProcessW(target.c_str(),cmd.data(),nullptr,nullptr,FALSE,0,nullptr,testDir.c_str(),&si,&pi));

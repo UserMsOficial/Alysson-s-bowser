@@ -123,7 +123,7 @@ struct ExtensionDownload{
  ~ExtensionDownload(){if(!root.empty()){error_code ec;fs::remove_all(root,ec);}}
 };
 void addExtFile(const fs::path& file,bool archive);
-struct Transfer{shared_ptr<ExtensionDownload> package;Ptr<Job> op;LONGLONG prev=0;ULONGLONG time=0;string date,last,path,url;Ref owner;bool store=false;ULONGLONG speed=0;};
+struct Transfer{shared_ptr<ExtensionDownload> package;Ptr<Job> op;LONGLONG prev=0;ULONGLONG time=0;string date,last,path,url;Ref owner;bool store=false;string listing;ULONGLONG speed=0;};
 vector<Transfer> jobs;
 string dump(const J& j){return j.dump(-1,' ',false,J::error_handler_t::replace);}
 void send(const J& j){if(shell&&shell->v&&!closing){auto hr=shell->v->PostWebMessageAsJson(wide(dump(j)).c_str());if(FAILED(hr)||j.value("event","")=="init")checked("Mensagem para interface",hr);}}
@@ -216,6 +216,8 @@ void privacy(){
  profile->put_IsGeneralAutofillEnabled(FALSE);
  profile->put_IsPasswordAutosaveEnabled(FALSE);
 }
+#include "crx3.hpp"
+namespace store{void start(string);bool active();}
 #include "downloads.hpp"
 void extensions(){
  if(!profile||priv)return;
@@ -360,6 +362,13 @@ void fetchIcon(Ref tab){
  }));
 }
 
+struct PopupRequest{
+ Ptr<ICoreWebView2NewWindowRequestedEventArgs> args;
+ Ptr<ICoreWebView2Deferral> wait;
+ string url;
+ ~PopupRequest(){if(wait)wait->Complete();}
+};
+void create(int id,string url="",shared_ptr<PopupRequest> popup={});
 void initWeb(Ref t){
  auto v=t->v;EventRegistrationToken token{};weak_ptr<Tab> weak=t;
  Ptr<ICoreWebView2Settings> st;v->get_Settings(&st);st->put_IsWebMessageEnabled(FALSE);
@@ -388,8 +397,21 @@ void initWeb(Ref t){
  }),&token);
  v->add_SourceChanged(CB(SourceChangedEventHandler,[weak](View*,ICoreWebView2SourceChangedEventArgs*){if(auto t=weak.lock())status(t);}),&token);
  v->add_DocumentTitleChanged(CB(DocumentTitleChangedEventHandler,[weak](View*,IUnknown*){if(auto t=weak.lock())status(t);}),&token);
- v->add_NewWindowRequested(CB(NewWindowRequestedEventHandler,[](View*,ICoreWebView2NewWindowRequestedEventArgs*a){
-  a->put_Handled(TRUE);BOOL user=0;a->get_IsUserInitiated(&user);auto u=READ(a,Uri);if(user&&http(u))send({{"event","popup"},{"url",u}});
+ v->add_NewWindowRequested(CB(NewWindowRequestedEventHandler,[weak](View*,ICoreWebView2NewWindowRequestedEventArgs*a){
+  a->put_Handled(TRUE);
+  BOOL user=FALSE;a->get_IsUserInitiated(&user);auto t=weak.lock();auto u=READ(a,Uri);
+  if(!user||!t||t->dead||t->retired)return;
+  if(t->id<=0||recovery){if(http(u))send({{"event","popup"},{"url",u}});return;}
+  if(!http(u)&&u!="about:blank"&&!u.empty()&&!u.starts_with("blob:https://")&&!u.starts_with("blob:http://"))return;
+  auto request=make_shared<PopupRequest>();request->args=a;request->url=u;
+  if(FAILED(a->GetDeferral(&request->wait))||!request->wait){toast("Não foi possível abrir a nova aba.");return;}
+  // Hand WebView2 a fresh controller. Replaying just the URL loses POST data,
+  // the original navigation context and blob references.
+  defer([weak,request]{
+   auto tab=weak.lock();if(closing||!tab||tab->dead||tab->retired)return;
+   static int nextPopup=1000000000;
+   create(++nextPopup,"",request);
+  });
  }),&token);
  v->add_WindowCloseRequested(CB(WindowCloseRequestedEventHandler,[weak](View*,IUnknown*){if(auto t=weak.lock();t&&!t->retired)send({{"event","close"},{"id",t->id}});}),&token);
  v->add_ContainsFullScreenElementChanged(CB(ContainsFullScreenElementChangedEventHandler,[weak](View*v,IUnknown*){auto t=weak.lock();if(!t||t->retired)return;int id=t->id;BOOL f=0;v->get_ContainsFullScreenElement(&f);if(id==active&&bool(f)!=full)defer([]{fullscreen();});}),&token);
@@ -450,8 +472,8 @@ void initShell(){
  if(!checked("Navegar para interface",v->Navigate(wide(internalUrl).c_str())))failed("Navigate");
 }
 bool listRequested=false;
-void create(int id,string url=""){
- if(id>0&&!recovery&&tabs.count(0)){
+void create(int id,string url,shared_ptr<PopupRequest> popup){
+ if(id>0&&!popup&&!recovery&&tabs.count(0)){
   auto t=tabs.at(0);tabs.erase(0);KillTimer(win,9);
   t->id=id;t->pending=url;t->requested=GetTickCount64();tabs[id]=t;
   if(t->v){
@@ -469,12 +491,18 @@ void create(int id,string url=""){
  auto optResult=env->CreateCoreWebView2ControllerOptions(&opt);if(!checked("Opcoes controlador id="+to_string(id),optResult)||!opt){failed("Opcoes controlador");return;}
  opt->put_ProfileName(ui?L"Interface":id==-1?L"Assistant":priv?L"Private":L"Alysson");
  if((priv||recovery)&&FAILED(opt->put_IsInPrivateModeEnabled(TRUE))){failed("Modo privado");return;}
- auto hr=env->CreateCoreWebView2ControllerWithOptions(t->host,opt.Get(),CB(CreateCoreWebView2ControllerCompletedHandler,[t,ui](HRESULT hr,Ctrl*c){
+ auto hr=env->CreateCoreWebView2ControllerWithOptions(t->host,opt.Get(),CB(CreateCoreWebView2ControllerCompletedHandler,[t,ui,popup](HRESULT hr,Ctrl*c){
   if(t->dead){if(c)c->Close();return;}
   if(!checked("Controlador criado id="+to_string(t->id),hr)||!c){failed("Controlador");return;}
   t->c=c;if(!checked("Obter WebView2",c->get_CoreWebView2(&t->v))||!t->v){failed("CoreWebView2");return;}keyboard(t);
   EventRegistrationToken token{}; t->v->add_ProcessFailed(CB(ProcessFailedEventHandler,[id=t->id](View*,ICoreWebView2ProcessFailedEventArgs*a){COREWEBVIEW2_PROCESS_FAILED_KIND k{};a->get_ProcessFailedKind(&k);trace("Processo WebView2 falhou id="+to_string(id)+" tipo="+to_string(k));if(id==-2||recovery)failed("Processo da interface");}),&token);
   resize();if(ui){RECT r{};GetClientRect(win,&r);trace("Janela "+to_string(r.right)+"x"+to_string(r.bottom));initShell();}else initWeb(t);
+  if(popup){
+   auto result=popup->args->put_NewWindow(t->v.Get());
+   if(FAILED(result)){checked("Abertura de nova aba",result);t->close();tabs.erase(t->id);toast("Não foi possível abrir a nova aba.");return;}
+   send({{"event","popup"},{"id",t->id},{"url",http(popup->url)?popup->url:""}});
+   popup->wait->Complete();popup->wait.Reset();
+  }
   if(recovery){painted=true;KillTimer(win,4);trace("Modo de recuperacao pronto");}
   resize();
   if(!ui&&t->id!=0&&active==t->id)c->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
@@ -576,6 +604,7 @@ void command(J m){
   HRESULT hr=S_OK;
   if(act=="pause")hr=op->Pause();if(act=="resume")hr=op->Resume();if(act=="cancel")hr=op->Cancel();
   if(FAILED(hr)){checked("Controle de download",hr);toast("A transferência não permite esta ação.");}
+  if(act=="extension"&&!priv&&!jobs[id].listing.empty())store::start(jobs[id].listing);
   if(act=="folder"){auto path=fs::path(wide(READ(op,ResultFilePath))).parent_path();ShellExecute(win,L"open",path.c_str(),nullptr,nullptr,SW_SHOW);}
   downloads();
  }else if(cmd=="profile"){if(!profile&&!tabs.count(0))create(0);

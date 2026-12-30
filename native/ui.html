@@ -92,7 +92,7 @@ function render(){
  }else if(type==='settings')settings();else if(type==='about')about();
  else if(type!=='web'){
  let job=type==='jobs',ex=type==='extensions';
- main.innerHTML=`<section class="page"><h2>${names[type]}</h2><div class="sub">${job?'Transferências desta janela':ex?'Extensões locais · Manifest V3':'Filtre os registros por endereço, título ou data.'}</div>${job?downloadPreferences():''}${ex?`<section class="store"><h3>Obter mais extensões</h3><div class="row" style="flex-wrap:wrap"><button class="soft" onclick="catalog(0)">Chrome Web Store ↗</button><button class="soft" onclick="catalog(1)">Opera Add-ons ↗</button><button class="soft" onclick="catalog(2)">Microsoft Edge Add-ons ↗</button></div><p class="sub">Na página de uma extensão da Chrome Web Store, use Instalar extensão na barra do navegador e confira as permissões. O pacote é descartado após a extração. Para outras lojas, importe um CRX, NEX ou ZIP confiável. A compatibilidade depende do WebView2.</p></section>`:''}<div class="space"></div><div class="row"><input id="filter" class="grow" placeholder="Filtrar por nome ou endereço">${ex?'<button class="primary" onclick="post(\'add\')">Adicionar pasta</button><button class="primary" onclick="post(&quot;add&quot;,{archive:true})">Importar arquivo</button>':job?'<select id="period"><option>Todos</option><option>Baixando</option><option>Concluído</option><option>Pausado</option><option>Interrompido</option><option>Cancelado</option></select>':'<select id="period"><option>Qualquer data</option><option>Hoje</option><option>Últimos 7 dias</option></select>'}${type==='history'?'<button class="soft" onclick="clearHistory()">Limpar histórico</button>':''}</div><div id="items"></div></section>`;
+ main.innerHTML=`<section class="page"><h2>${names[type]}</h2><div class="sub">${job?'Transferências desta janela':ex?'Extensões locais · Manifest V3':'Filtre os registros por endereço, título ou data.'}</div>${job?downloadPreferences():''}${ex?`<section class="store"><h3>Obter mais extensões</h3><div class="row" style="flex-wrap:wrap"><button class="soft" onclick="catalog(0)">Chrome Web Store ↗</button><button class="soft" onclick="catalog(1)">Opera Add-ons ↗</button><button class="soft" onclick="catalog(2)">Microsoft Edge Add-ons ↗</button></div><p class="sub">Na página de uma extensão da Chrome Web Store, use Instalar extensão na barra do navegador e confira as permissões. O pacote é descartado após a extração. Para outras lojas, importe um CRX, NEX ou ZIP confiável. A compatibilidade depende do WebView2.</p></section>`:''}<div class="space"></div><div class="row"><input id="filter" class="grow" placeholder="Filtrar por nome ou endereço">${ex?'<button class="primary" onclick="post(\'add\')">Adicionar pasta</button><button class="primary" onclick="post(&quot;add&quot;,{archive:true})">Importar arquivo</button>':job?'<select id="period"><option>Todos</option><option>Baixando</option><option>Concluído</option><option>Pausado</option><option>Interrompido</option><option>Cancelado</option><option>Bloqueado</option></select>':'<select id="period"><option>Qualquer data</option><option>Hoje</option><option>Últimos 7 dias</option></select>'}${type==='history'?'<button class="soft" onclick="clearHistory()">Limpar histórico</button>':''}</div><div id="items"></div></section>`;
  $('#filter').oninput=items;if($('#period'))$('#period').onchange=items;if(ex)post('extensions');if(job)post('jobs');items();
  }
  layout()
@@ -117,7 +117,7 @@ function items(){
  let id=s.id;
  a='<strong>'+esc(s.path.split(/[\\/]/).pop())+'</strong><small>'+esc(s.state)+'　'+mb(s.n)+(s.total>0?' de '+mb(s.total):'')+(s.rate?'　'+mb(s.rate)+'/s'+(s.total>s.n?'　≈ '+Math.ceil((s.total-s.n)/s.rate)+' s':''):'')+'　'+esc(s.date)+'</small>'+(s.total>0?'<progress value="'+s.n+'" max="'+s.total+'"></progress>':'')+'<small class="clip">'+esc(s.url)+'</small><small>'+esc(s.path)+'</small>';
  if(s.detail)a+='<small style="white-space:normal;overflow-wrap:anywhere;color:var(--accent)">'+esc(s.detail)+' · WebView2 '+esc(String(s.reason))+'</small>';
- if(s.state==='Baixando')b+=btn('Pausar','job('+id+',0)');if(s.can)b+=btn('Retomar','job('+id+',1)');if(s.can||s.state==='Baixando')b+=btn('Cancelar','job('+id+',2)');b+=btn('Pasta','job('+id+',3)');
+ if(s.extension)b+=btn('Instalar extensão','job('+id+',4)');if(s.state==='Baixando')b+=btn('Pausar','job('+id+',0)');if(s.can)b+=btn('Retomar','job('+id+',1)');if(s.can||s.state==='Baixando')b+=btn('Cancelar','job('+id+',2)');if(!s.extension&&s.state!=='Bloqueado')b+=btn('Pasta','job('+id+',3)');
  }else{
  a='<strong>'+esc(s.title||s.url)+'</strong><small>'+esc(new Date(s.date).toLocaleString('pt-BR'))+'　•　'+esc(s.url)+'</small>';
  b=btn('Abrir','entry('+i+',0)')+btn('Copiar','entry('+i+',1)')+btn('×','entry('+i+',2)');
@@ -128,7 +128,7 @@ function items(){
 }
 function entry(i,k){let list=cur().type==='stars'?stars:historyRows,s=list[i];if(!k)add(s.url);else if(k===1)post('copy',{url:s.url});else{list.splice(i,1);items();persist()}}
 function extension(i,remove){if(!remove||confirm('Remover esta extensão?'))post('ext',{key:ext[i].id,on:!ext[i].on,remove})}
-function job(id,k){post('job',{id,act:['pause','resume','cancel','folder'][k]})}
+function job(id,k){post('job',{id,act:['pause','resume','cancel','folder','extension'][k]})}
 let announcedBuild=0;
 let update={state:'idle',repo:'',current:{version:'',notes:[]}},menuKey=$('#menuKey');
 function about(){
@@ -246,7 +246,10 @@ bridge.addEventListener('message',({data:m})=>{
  if(m.event==='toast')toast(m.text);
  if(m.event==='key')shortcut(m.key,m.shift);
  if(m.event==='close'){if(m.id===-1&&assistant)chat();else closeTab(m.id)}
- if(m.event==='popup')add(m.url);
+ if(m.event==='popup'){
+  if(!m.id)add(m.url);
+  else if(!tabs.some(t=>t.id===m.id)){tabs.push({id:m.id,type:'web',url:m.url,live:true,title:'Nova aba'});select(m.id)}
+ }
  if(m.event==='tab'){
  let t=tabs.find(t=>t.id===m.id);if(!t||t.type!=='web')return;
  let prev=t.url;
