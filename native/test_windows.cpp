@@ -32,6 +32,17 @@ bool runtimeTest(const fs::path& folder){
     prefs["askDownload"]=false;prefs["folder"]=utf(folder.wstring());privacy();
     tab->c=cc;tab->v=view;tab->host=win;initWeb(tab);
     ctrl->put_Bounds({0,0,640,480});ctrl->put_IsVisible(TRUE);ShowWindow(win,SW_SHOWNOACTIVATE);
+    active=1;
+    RECT before{},after{};GetWindowRect(win,&before);
+    if(!showMedia(tab)||!presentation||full){PostQuitMessage(1);return;}
+    HWND parent=nullptr;ctrl->get_ParentWindow(&parent);
+    if(parent!=presentation){PostQuitMessage(1);return;}
+    leaveMedia(false);ctrl->get_ParentWindow(&parent);GetWindowRect(win,&after);
+    if(parent!=win||!EqualRect(&before,&after)||presentation||full){PostQuitMessage(1);return;}
+    ctrl->put_Bounds({0,0,640,480});
+    auto snapshot=memorySnapshot(true);
+    if(!snapshot.bytes||snapshot.rows.empty()){PostQuitMessage(1);return;}
+    cout<<"Media host, frame restoration and RAM sampling OK"<<endl;
     auto site=folder.parent_path()/L"site";fs::create_directory(site);
     ofstream html(site/"index.html");
     html<<R"HTML(<!doctype html><title>File test</title><body><script>

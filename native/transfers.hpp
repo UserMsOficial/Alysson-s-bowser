@@ -66,6 +66,7 @@ void fileAction(int id,string action){
 void throttle(Ref t){
  if(!t->v||t->id<0)return;
  int rate=clamp(prefs.value("limit",0),0,20480);
- J args={{"offline",false},{"latency",0},{"downloadThroughput",rate?rate*1024:-1},{"uploadThroughput",-1}};
+ int upload=clamp(prefs.value("upload",0),0,20480);
+ J args={{"offline",false},{"latency",0},{"downloadThroughput",rate?rate*1024:-1},{"uploadThroughput",upload?upload*1024:-1}};
  t->v->CallDevToolsProtocolMethod(L"Network.emulateNetworkConditions",wide(dump(args)).c_str(),CB(CallDevToolsProtocolMethodCompletedHandler,[](HRESULT hr,LPCWSTR){if(FAILED(hr))toast("Limite de rede indisponível.");}));
 }

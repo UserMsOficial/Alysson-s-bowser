@@ -13,6 +13,17 @@ bool writeJson(fs::path path,const J& data){
 #include "profile.hpp"
 void registerBrowser(){
  if(priv||recovery||!fs::exists(exe.parent_path()/L"AetherMaintenance.exe"))return;
+ auto uninstall=L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AetherBrowser";
+ wchar_t installed[32768]{};DWORD n=sizeof installed;
+ if(RegGetValueW(HKEY_CURRENT_USER,uninstall,L"InstallLocation",RRF_RT_REG_SZ,nullptr,installed,&n)==ERROR_SUCCESS&&!_wcsicmp(installed,exe.parent_path().c_str())){
+  uint64_t bytes=0;error_code ec;
+  for(auto name:{L"Aether.exe",L"AetherMaintenance.exe",L"WebView2Loader.dll",L"WebView2-LICENSE.txt",L"WebView2-NOTICE.txt",L"LICENSES.txt",L"Guia.txt",L"canal.json",L"Desinstalar.exe"}){
+   auto size=fs::file_size(exe.parent_path()/name,ec);if(!ec)bytes+=size;
+  }
+  DWORD kb=DWORD((bytes+1023)/1024);
+  RegSetKeyValueW(HKEY_CURRENT_USER,uninstall,L"EstimatedSize",REG_DWORD,&kb,sizeof kb);
+  RegSetKeyValueW(HKEY_CURRENT_USER,uninstall,L"Publisher",REG_SZ,L"Aether Project",sizeof(L"Aether Project"));
+ }
  auto put=[](wstring k,wstring n,wstring s){
   RegSetKeyValueW(HKEY_CURRENT_USER,k.c_str(),n.c_str(),REG_SZ,s.c_str(),DWORD((s.size()+1)*sizeof(wchar_t)));
  };
@@ -75,16 +86,32 @@ void shield(Ptr<View> v,weak_ptr<Tab> weak){
  }),&tok);
 }
 #include "site_rules.hpp"
-void tasks(){
- J list=J::array();Ptr<ICoreWebView2ProcessInfoCollection> all;
- if(SUCCEEDED(env->GetProcessInfos(&all))){
+struct Usage{J rows=J::array();uint64_t bytes=0;};
+Usage memorySnapshot(bool details){
+ Usage result;set<DWORD> seen;set<ICoreWebView2Environment10*> contexts;
+ auto add=[&](DWORD pid,int kind){
+  if(!pid||!seen.insert(pid).second)return;
+  PROCESS_MEMORY_COUNTERS mem{sizeof(mem)};HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ,FALSE,pid);
+  if(!h)return;
+  bool ok=GetProcessMemoryInfo(h,&mem,sizeof mem);CloseHandle(h);if(!ok)return;
+  result.bytes+=mem.WorkingSetSize;
+  if(details)result.rows.push_back({{"pid",pid},{"kind",kind},{"ram",mem.WorkingSetSize}});
+ };
+ auto collect=[&](ICoreWebView2Environment10* ctx){
+  if(!ctx||!contexts.insert(ctx).second)return;
+  Ptr<ICoreWebView2ProcessInfoCollection> all;
+  if(FAILED(ctx->GetProcessInfos(&all))||!all)return;
   UINT n=0;all->get_Count(&n);for(UINT i=0;i<n;i++){
    Ptr<ICoreWebView2ProcessInfo> p;all->GetValueAtIndex(i,&p);if(!p)continue;
-   INT32 id=0;COREWEBVIEW2_PROCESS_KIND k{};p->get_ProcessId(&id);p->get_Kind(&k);
-   PROCESS_MEMORY_COUNTERS mem{sizeof(mem)};HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ,FALSE,id);
-   if(h){GetProcessMemoryInfo(h,&mem,sizeof mem);CloseHandle(h);}
-   list.push_back({{"pid",id},{"kind",int(k)},{"ram",mem.WorkingSetSize}});
+   INT32 id=0;COREWEBVIEW2_PROCESS_KIND k{};p->get_ProcessId(&id);p->get_Kind(&k);add(id,int(k));
   }
- }
- send({{"event","tasks"},{"list",list},{"ads",ads},{"trackers",trackers}});
+ };
+ add(GetCurrentProcessId(),-1);collect(env.Get());if(shell)collect(shell->context.Get());
+ for(auto& [id,t]:tabs)if(t)collect(t->context.Get());
+ return result;
+}
+void tasks(){
+ auto usage=memorySnapshot(true);MEMORYSTATUSEX ram{sizeof ram};GlobalMemoryStatusEx(&ram);
+ int sleeping=0;for(auto&[id,t]:tabs)if(id>0&&t&&t->sleep)++sleeping;
+ send({{"event","tasks"},{"list",usage.rows},{"bytes",usage.bytes},{"total",ram.ullTotalPhys},{"sleeping",sleeping},{"ads",ads},{"trackers",trackers}});
 }

@@ -83,12 +83,13 @@ addr.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go(addr.value);if(e.key===
 function favorite(){let {url,title}=cur();if(!url)return;if(priv)return toast('Favoritos privados não são salvos.');let i=stars.findIndex(s=>s.url===url);if(i<0)stars.unshift({url,title,date:Date.now()});else stars.splice(i,1);tabstrip();persist();toast(i<0?'Favorito salvo':'Favorito removido')}
 function chat(){if(!prefs.assistant)return;assistant=!assistant;post('chat',{on:assistant});layout()}
 function render(){
+ clearInterval(meterTimer);
  clearTimeout(warmTimer);
  if(cur().type==='home'&&!priv&&(prefs.warm||prefs.connect))warmTimer=setTimeout(()=>{if(cur()?.type==='home'&&!panel&&(prefs.warm||prefs.connect))post('warm')},90);
  main.innerHTML='';main.scrollTop=0;limit=80;
  const type=cur().type;
- if(type==='news')newsPage();else if(type==='timeline'&&!priv)timeline();else if(type==='crash'){
- main.innerHTML='<section class="page"><h2>A aba parou de responder</h2><p>O processo da página foi encerrado.</p><button class="primary" onclick="retry()">Recarregar</button></section>'
+ if(type==='performance')performancePage();else if(type==='news')newsPage();else if(type==='timeline'&&!priv)timeline();else if(type==='crash'){
+ main.innerHTML='<section class="page"><h2>A aba parou de responder</h2><p>Recarregue para tentar novamente.</p><button class="primary" onclick="retry()">Recarregar</button></section>'
  }else if(type==='home'){
  main.innerHTML=`<div id="home"><section><img class="logo" src="${logo}"><h1>Aether Browser</h1><div id="search" class="row"><span style="font-size:22px;color:var(--muted)">⌕</span><input autocomplete="off" class="grow" placeholder="Pesquisar no Google ou digitar endereço" id="query"><button onclick="go($('#query').value)">→</button></div><div class="row" id="links"><button onclick="page('news')">Notícias</button><button onclick="go('https://www.google.com/')">Google</button><button onclick="go('https://www.youtube.com/')">YouTube</button><button onclick="go('mail.google.com')">Gmail</button><button onclick="page('stars')">☆　Favoritos</button></div><small>${priv?'Sessão privada　•　Downloads permanecem no computador':'Ctrl + L　 Endereço　　 Ctrl + T　 Nova aba'}</small></section><footer><button class="soft" onclick="page('settings')">Personalizar</button></footer></div>`;
  $('#query').placeholder=addressLabel();homeExtras();if(wall)$('#home').style.background='linear-gradient(#070c16a1,#070c16ad),url("'+wall+'") center / cover';
@@ -96,7 +97,7 @@ function render(){
  }else if(type==='settings')settings();else if(type==='about')about();
  else if(type!=='web'){
  let job=type==='jobs',ex=type==='extensions';
- main.innerHTML=`<section class="page"><h2>${names[type]}</h2><div class="sub">${job?'Transferências e arquivos recentes':ex?'Extensões locais · Manifest V3':'Filtre os registros por endereço, título ou data.'}</div>${job?downloadPreferences()+'<button class="soft" onclick="eraseJobs()">Limpar lista concluída</button>':''}${ex?`<section class="store"><h3>Obter mais extensões</h3><div class="row" style="flex-wrap:wrap"><button class="soft" onclick="catalog(0)">Chrome Web Store ↗</button><button class="soft" onclick="catalog(1)">Opera Add-ons ↗</button><button class="soft" onclick="catalog(2)">Microsoft Edge Add-ons ↗</button></div><p class="sub">Na página de uma extensão da Chrome Web Store, use Instalar extensão na barra do navegador e confira as permissões. O pacote é descartado após a extração. Para outras lojas, importe um CRX, NEX ou ZIP confiável. A compatibilidade depende do WebView2.</p></section>`:''}<div class="space"></div><div class="row"><input id="filter" class="grow" placeholder="Filtrar por nome ou endereço">${ex?'<button class="primary" onclick="post(\'add\')">Adicionar pasta</button><button class="primary" onclick="post(&quot;add&quot;,{archive:true})">Importar arquivo</button>':job?'<select id="period"><option>Todos</option><option>Baixando</option><option>Concluído</option><option>Pausado</option><option>Interrompido</option><option>Cancelado</option><option>Bloqueado</option></select>':'<select id="period"><option>Qualquer data</option><option>Hoje</option><option>Últimos 7 dias</option></select>'}${type==='history'?'<button class="soft" onclick="clearHistory()">Limpar histórico</button>':''}</div><section id="persistFiles"></section><div id="items"></div></section>`;
+ main.innerHTML=`<section class="page"><h2>${names[type]}</h2><div class="sub">${job?'Arquivos recentes':ex?'Extensões locais · Manifest V3':'Busque por título, endereço ou data.'}</div>${job?downloadPreferences()+'<button class="soft" onclick="eraseJobs()">Limpar lista concluída</button>':''}${ex?`<section class="store"><h3>Obter mais extensões</h3><div class="row" style="flex-wrap:wrap"><button class="soft" onclick="catalog(0)">Chrome Web Store ↗</button><button class="soft" onclick="catalog(1)">Opera Add-ons ↗</button><button class="soft" onclick="catalog(2)">Microsoft Edge Add-ons ↗</button></div><p class="sub">${L('Use “Instalar extensão” na Chrome Web Store ou importe um arquivo CRX, NEX ou ZIP de confiança.','Choose “Install extension” in the Chrome Web Store or import a trusted CRX, NEX or ZIP file.')}</p></section>`:''}<div class="space"></div><div class="row"><input id="filter" class="grow" placeholder="Filtrar por nome ou endereço">${ex?'<button class="primary" onclick="post(\'add\')">Adicionar pasta</button><button class="primary" onclick="post(&quot;add&quot;,{archive:true})">Importar arquivo</button>':job?'<select id="period"><option>Todos</option><option>Baixando</option><option>Concluído</option><option>Pausado</option><option>Interrompido</option><option>Cancelado</option><option>Bloqueado</option></select>':'<select id="period"><option>Qualquer data</option><option>Hoje</option><option>Últimos 7 dias</option></select>'}${type==='history'?'<button class="soft" onclick="clearHistory()">Limpar histórico</button>':''}</div><section id="persistFiles"></section><div id="items"></div></section>`;
  $('#filter').oninput=items;if($('#period'))$('#period').onchange=items;if(ex){gallery();post('extensions')};if(job){post("jobs");post("background")};items();
  }
  layout()
@@ -157,26 +158,24 @@ function settings(){
  post("profile");
  const check=(key,title,desc)=>`<label><div>${title}<div class="sub">${desc}</div></div><input type="checkbox" ${prefs[key]?'checked':''} onchange="configure('${key}',this.checked)"></label>`;
  const options=(key,opts,unit='')=>`<select onchange="configure('${key}',${unit?'+':''}this.value)">${opts.map(v=>'<option value="'+v+'" '+(prefs[key]===v?'selected':'')+'>'+v+unit+'</option>').join('')}</select>`;
- main.innerHTML=`<section class="page"><h2>Configurações</h2><div class="sub">${priv?'Alterações temporárias nesta janela.':'Personalize a navegação no seu computador.'}</div>
+ main.innerHTML=`<section class="page"><h2>Configurações</h2><div class="sub">${priv?'Alterações temporárias nesta janela.':''}</div>
  <div class="settingsSearch"><span aria-hidden="true">⌕</span><input class="grow" id="settingsSearch" type="search" autocomplete="off" placeholder="Pesquisar nas configurações" aria-label="Pesquisar nas configurações" oninput="filterOptions()"><small id="found" role="status"></small></div>
  <div id="options"><h3>Idioma</h3>${languageChoice()}${priv?'':identityPrefs()}<h3>Aparência</h3><div class="line">Tema ${options('theme',Object.keys(themes))}</div>
  <div class="line">Destaque <div class="row">${['#6fe4d1','#91bfff','#bda3ff','#ffabcb','#ffbe8f','#cbea83'].map(c=>`<button aria-label="${c}" class="swatch ${prefs.accent===c?'on':''}" style="background:${c}" onclick="configure('accent','${c}')"></button>`).join('')}</div></div>
  ${priv?'':`<div class="line">Papel de parede <div><button onclick="post('wall')">Escolher imagem</button> <button onclick="post('resetwall')">Remover</button></div></div>`}
- ${check('motion','Animações breves','Transições ao abrir a página inicial e as configurações.')}
+ ${check('motion','Animações breves','Na página inicial e nos ajustes.')}
   ${check('vertical','Abas verticais','Botão direito para fixar, agrupar ou duplicar.')}
- ${check('dock','Barra lateral','Acesso rápido aos serviços selecionados.')}
+ ${check('dock','Barra lateral','Escolha os atalhos abaixo.')}
  <details><summary>Serviços da barra lateral</summary>${Object.keys(services).map(k=>'<label>'+k+'<input type="checkbox" '+(prefs[k]!==false?'checked':'')+' onchange="configure(&quot;'+k+'&quot;,this.checked)"></label>').join('')}</details>
  ${check('gradient','Fundo em degradê','Usa a cor de destaque na nova aba.')}
  <div class="line">Cor personalizada<input type="color" value="${esc(prefs.accent)}" onchange="configure('accent',this.value)"></div>
- ${check('clock','Relógio','Horário local na página inicial.')}
+ ${check('clock','Relógio','Mostra a hora na nova aba.')}
  ${check('shortcuts','Favoritos como atalhos','Mostra os cinco primeiros na nova aba.')}
  <div class="line">Clima opcional · envia a cidade ao Open-Meteo <input maxlength="70" placeholder="Cidade ou deixe vazio" value="${esc(prefs.city)}" onchange="configure('city',this.value)"></div>
  <h3>Sistema</h3>
+ <div class="line"><div>${names.performance}<div class="sub">${L('RAM, rede e suspensão de abas','RAM, network and tab suspension')}</div></div><button onclick="page('performance')">${L('Abrir painel','Open panel')} ↗</button></div>
  <div class="line">Navegador padrão <button onclick="post('defaults')">Escolher no Windows</button></div>
- ${check('game','Modo jogo','Suspende abas ociosas mais cedo em jogos Direct3D em tela cheia.')}
- ${check('battery','Economia na bateria','Com a suspensão ativa, reduz a espera para um minuto.')}
  ${check('connect','Antecipar conexões','Abre conexões externas com até dois domínios HTTPS do histórico no perfil das abas.')}
- <details id="memory"><summary onclick="post('tasks')">Processos do WebView2 e memória em uso</summary><div id="processes"></div><button class="soft" onclick="post('tasks')">Atualizar dados</button></details>
  <h3>Aether Shield</h3>
  ${check('shield','Bloquear anúncios e rastreadores','Filtra requisições de terceiros por domínio. Recarregue o site após alterar.')}
  ${check('easylist','EasyList','Filtros de domínio para anúncios de terceiros.')}
@@ -194,15 +193,12 @@ function settings(){
  ${check('sortFiles','Organizar por tipo','Sugere subpastas como Imagens e Documentos.')}
  ${check('notify','Notificações de conclusão','Avisa pelo Windows quando o navegador estiver em segundo plano.')}
  <div class="line">Downloads simultâneos · quando for possível pausar ${options('queue',[1,2,3,5,10],' arquivos')}</div>
- <div class="line">Limite por aba, incluindo a navegação · 0 desativa ${options('limit',[0,256,512,1024,2048,5120,10240],' KB/s')}</div>
 <h3>Downloads</h3>${downloadPreferences()}
  <h3>Navegação</h3><div class="line">Buscador padrão ${options('engine',Object.keys(providers))}</div>
  ${priv?'':`<div class="line"><div>Importar favoritos<div class="sub">HTML exportado pelo Chrome, Edge ou Firefox</div></div><button onclick="document.getElementById('marks').click()">Escolher HTML</button><input id="marks" hidden type="file" accept=".html,.htm" onchange="bookmarks(this.files[0]);this.value=''"></div>`}
  <div class="line">Zoom padrão ${options('zoom',[75,90,100,110,125,150,175,200],'%')}</div>
  ${priv?'':check('restore','Restaurar abas ao iniciar','As abas anteriores só carregam quando selecionadas.')}
- ${priv?'':check('warm','Preparar a próxima navegação','Na página inicial, mantém uma aba vazia pronta por até um minuto, sem abrir sites.')}
- ${check('eco','Suspender abas inativas','Mantém as abas com reprodução de áudio em execução.')}
- <div class="line">Suspender após ${options('minutes',[1,3,5,10,15,30,60],' min')}</div>
+ ${priv?'':check('warm','Preparar a próxima navegação','Deixa uma aba pronta por um minuto.')}
  <h3>Privacidade</h3>${check('strict','Prevenção de rastreamento rigorosa','Restringe rastreadores adicionais. Algumas páginas podem perder funcionalidades.')}
  ${priv?'':check('noHistory','Não registrar visitas','Pausa o histórico local do navegador. As abas restauradas são salvas separadamente.')}
  ${priv?'':check('clearExit','Limpar histórico ao sair','Exclui o histórico local e a lista de abas salvas ao fechar a janela normal.')}
@@ -218,7 +214,7 @@ function settings(){
  ${priv?'':`<div class="line">Sobre o navegador <button onclick="page('about')">Versão e atualizações</button></div>`}
  <h3>Assistente</h3>${check('assistant','Mostrar botão do ChatGPT','Abre o serviço em um painel separado, sob demanda.')}</div>
  </section>`
- renderRules();translateUI();post('tasks')
+ renderRules();translateUI();post('counters')
 }
 function quick(type){
  if(priv&&type==='history')return toast('O histórico está desativado.');
@@ -230,6 +226,7 @@ function quick(type){
  row.innerHTML=`<b>${names[type]}</b>${s?.path?fileGlyph(s):''}<small class="grow clip">${s?esc(s.path?s.state+' · '+s.path:s.title||s.url):'Nenhum item'}</small>${type==='jobs'?`<button onclick="post('folder')">Escolher pasta</button>`:''}<button onclick="page('${type}')">Expandir ↗</button><button onclick="select(selected)">×</button>`;layout()
 }
 function menu(){
+ clearInterval(meterTimer);
  if(panel==='menu')return select(selected);
  panel='menu';$('#rail').hidden=true;
  const choice=(title,k,fn)=>`<button onclick="${fn}">${title}<span>${k}</span></button>`;
@@ -243,6 +240,7 @@ function menu(){
  ${priv?'':choice('Histórico','Ctrl + H',"page('history')")}
  ${choice('Downloads','Ctrl + J',"page('jobs')")}
  ${priv?'':choice('Extensões','↗',"page('extensions')")}
+ ${choice(names.performance,'◴',"page('performance')")}
  ${choice('Configurações','⚙',"page('settings')")}
  ${cur().url?choice('Duplicar aba','＋','add(cur().url,\'web\',true,cur().space)')+choice(cur().mute?'Ativar som':'Silenciar aba','♪',"act('mute',{on:!cur().mute});select(selected)")+choice('Imprimir ou salvar PDF','Ctrl + P',"select(selected);act('print')"):''}
  ${priv?'':choice('Sobre e atualizações','↗',"page('about')")}

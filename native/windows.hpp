@@ -1,9 +1,7 @@
 #include <propsys.h>
 #include <objectarray.h>
 UINT taskMessage=RegisterWindowMessageW(L"Aether.Browser.Action");
-UINT toolbarMessage=RegisterWindowMessageW(L"TaskbarButtonCreated");
 int startAction=0;
-Ptr<ITaskbarList3> taskbar;
 void shellAction(int n){
  if(locked||recovery||n<1||n>5)return;
  if(!painted){startAction=n;return;}
@@ -27,19 +25,4 @@ void jumpList(){
   if(SUCCEEDED(props->SetValue(title,text))&&SUCCEEDED(props->Commit()))tasks->AddObject(link.Get());
  }
  if(FAILED(list->AddUserTasks(tasks.Get()))||FAILED(list->CommitList()))list->AbortList();
-}
-void thumbnails(){
- if(priv||recovery)return;
- taskbar.Reset();
- if(FAILED(CoCreateInstance(CLSID_TaskbarList,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&taskbar)))||FAILED(taskbar->HrInit()))return;
- THUMBBUTTON buttons[3]{};
- const wchar_t* labels[]={english?L"New tab":L"Nova aba",english?L"New private window":L"Janela privada",english?L"News":L"Notícias"};
- SHSTOCKICONID icons[]={SIID_DOCNOASSOC,SIID_LOCK,SIID_WORLD};
- for(int i=0;i<3;i++){
-  auto& b=buttons[i];b.iId=800+i;b.dwMask=THB_ICON|THB_TOOLTIP|THB_FLAGS;b.dwFlags=THBF_DISMISSONCLICK;
-  SHSTOCKICONINFO info{sizeof(info)};SHGetStockIconInfo(icons[i],SHGSI_ICON|SHGSI_SMALLICON,&info);b.hIcon=info.hIcon;
-  lstrcpynW(b.szTip,labels[i],260);
- }
- taskbar->ThumbBarAddButtons(win,3,buttons);
- for(auto&b:buttons)if(b.hIcon)DestroyIcon(b.hIcon);
 }

@@ -19,7 +19,8 @@ Unicode True
  OutFile "../build/Aether_Setup.exe"
 !endif
 Name "${BRAND}"
-VIProductVersion "1.0.0.10108"
+VIProductVersion "1.0.0.10109"
+VIAddVersionKey "CompanyName" "Aether Project"
 VIAddVersionKey "ProductName" "Aether Browser"
 VIAddVersionKey "FileDescription" "Aether Browser"
 VIAddVersionKey "FileVersion" "Beta 1.0"
@@ -98,6 +99,15 @@ LoadLanguageFile "${NSISDIR}\Contrib\Language files\PortugueseBR.nlf"
 !insertmacro tr finish "Concluir" "Finish"
 !insertmacro tr status "Verificando o WebView2..." "Checking WebView2..."
 !insertmacro tr download "Instalando o WebView2..." "Installing WebView2..."
+!macro installedFile name
+ ClearErrors
+ FileOpen $1 "$INSTDIR\${name}" r
+ ${IfNot} ${Errors}
+  FileSeek $1 0 END $2
+  FileClose $1
+  IntOp $0 $0 + $2
+ ${EndIf}
+!macroend
 Function .onInit
  System::Call 'kernel32::GetUserDefaultUILanguage() i.r0'
  IntOp $0 $0 & 1023
@@ -382,6 +392,19 @@ Section
  WriteRegStr HKCU "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities\URLAssociations" "http" "AetherHTML"
  WriteRegStr HKCU "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities\URLAssociations" "https" "AetherHTML"
  WriteRegStr HKCU "Software\RegisteredApplications" "Aether Browser" "Software\Clients\StartMenuInternet\AetherBrowser\Capabilities"
+ StrCpy $0 1023
+ !insertmacro installedFile "Aether.exe"
+ !insertmacro installedFile "AetherMaintenance.exe"
+ !insertmacro installedFile "WebView2Loader.dll"
+ !insertmacro installedFile "WebView2-LICENSE.txt"
+ !insertmacro installedFile "WebView2-NOTICE.txt"
+ !insertmacro installedFile "LICENSES.txt"
+ !insertmacro installedFile "Guia.txt"
+ !insertmacro installedFile "canal.json"
+ !insertmacro installedFile "Desinstalar.exe"
+ IntOp $0 $0 / 1024
+ WriteRegDWORD HKCU "${KEY}" "EstimatedSize" $0
+ WriteRegStr HKCU "${KEY}" "Publisher" "Aether Project"
  WriteRegStr HKCU "${KEY}" "DisplayName" "${BRAND}"
  WriteRegStr HKCU "${KEY}" "InstallLocation" "$INSTDIR"
  WriteRegStr HKCU "${KEY}" "DisplayIcon" "$INSTDIR\Aether.exe"

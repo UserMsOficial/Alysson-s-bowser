@@ -1,18 +1,6 @@
 {
-  "build": 10108,
-  "version": "Beta 1.0",
-  "notes": [
-    "Instalador em três etapas com escolha da pasta inicial.",
-    "Preenchimento local do endereço e opção de alternar para abas abertas.",
-    "Ícones nas páginas internas e nos downloads.",
-    "Extensões com versão, origem, descrição e permissões disponíveis.",
-    "O canal público oferece somente os instaladores x64 e ARM64."
-  ],
-  "notesEn": [
-    "Three-step setup with folder selection.",
-    "Local address completion and switch to open tab.",
-    "Icons for internal pages and downloads.",
-    "Extensions show available version, source, description and permissions.",
-    "Public releases now offer only x64 and ARM64 installers."
-  ]
+ "build":10109,
+ "version":"Beta 1.0",
+ "notes":["Correções de Bugs","Novo painel de otimização","Reformulação de textos"],
+ "notesEn":["Bug fixes","New performance panel","Revised text"]
 }

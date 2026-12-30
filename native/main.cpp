@@ -50,6 +50,7 @@ bool http(const string& u){
  return WinHttpCrackUrl(w.c_str(),0,0,&c)&&c.dwHostNameLength&&!c.dwUserNameLength&&!c.dwPasswordLength;
 }
 bool locked=false;
+void eco(bool force=false);
 bool recovery=false,painted=false,warned=false;
 fs::path logPath,exe;
 ULONGLONG boot=GetTickCount64();
@@ -121,7 +122,7 @@ struct Options:Opt,Opt6{
  HRESULT STDMETHODCALLTYPE put_AreBrowserExtensionsEnabled(BOOL v)override{ext=v;return S_OK;}
 };
 struct Tab{
- int id;HWND host=nullptr;Ptr<Ctrl> c;Ptr<View> v;bool retired=false,visible=false,loading=false,sleep=false,dead=false;ULONGLONG hidden=0,requested=0;Ptr<ICoreWebView2Environment10> context;int space=0;string pending,site,lastVisit;int blocked=0;
+ int id;HWND host=nullptr;Ptr<Ctrl> c;Ptr<View> v;bool retired=false,visible=false,loading=false,sleep=false,low=false,suspending=false,dead=false;ULONGLONG hidden=0,requested=0;Ptr<ICoreWebView2Environment10> context;int space=0;string pending,site,lastVisit;int blocked=0;
  void close(){dead=true;if(c)c->Close();if(host&&host!=win)DestroyWindow(host);host=nullptr;v.Reset();c.Reset();}
 };
 using Ref=shared_ptr<Tab>;
@@ -164,6 +165,7 @@ void layout(Ref t,RECT r,bool show){
   int w=max(1L,r.right-r.left),h=max(1L,r.bottom-r.top);
   if(t!=shell)SetWindowPos(t->host,HWND_TOP,r.left,r.top,w,h,SWP_NOACTIVATE|SWP_SHOWWINDOW);
   t->c->put_Bounds({0,0,w,h});
+  if(t->low){if(auto api=AS(t->v,ICoreWebView2_19))api->put_MemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);t->low=false;}
   if(t->sleep){if(auto a=AS(t->v,ICoreWebView2_3))a->Resume();t->sleep=false;status(t);}
   t->hidden=0;
  }else{
@@ -174,10 +176,13 @@ void layout(Ref t,RECT r,bool show){
 }
 int leftPx=0,splitId=0;
 int active=0,topPx=0,sidePx=0;
+#include "media.hpp"
 void resize(){
+ if(presenting&&(presenting->dead||presenting->retired||locked||presenting->id!=active||!tabs.count(active))){leaveMedia(true);return;}
  RECT r{};GetClientRect(win,&r);layout(shell,r,!IsIconic(win));
  int s=full?0:min((long)sidePx,r.right/2);
  for(auto&[id,t]:tabs){
+  if(t==presenting)continue;
   bool side=id==-1;
   LONG left=full?0:leftPx,right=r.right-s,mid=(right+left)/2;
   bool split=!side&&!full&&!s&&active>0&&splitId!=active&&tabs.count(splitId)&&splitId>0;
@@ -386,6 +391,7 @@ void keyboard(Ref t){
   if(locked)return;
   if(key==VK_F8){a->put_Handled(TRUE);defer(openLog);return;}
   if(recovery)return;
+  if(presentation&&(key==VK_ESCAPE||key==VK_F11)){a->put_Handled(TRUE);defer([]{leaveMedia(true);});return;}
   if(key==VK_F11||(key==VK_ESCAPE&&full)||(ctrl&&(key==VK_TAB||key==VK_PRIOR||key==VK_NEXT||wcschr(L"LTWHDJB123456789",key)))||(ctrl&&shift&&(key=='N'||key=='A'))||(alt&&(key==VK_LEFT||key==VK_RIGHT))||key==VK_F5){
    a->put_Handled(TRUE);defer([=]{if(key==VK_F11||key==VK_ESCAPE)fullscreen();else send({{"event","key"},{"key",key},{"shift",shift}});});
   }
@@ -430,7 +436,7 @@ void initWeb(Ref t){
  }
  if(auto api=AS(v,ICoreWebView2_15))api->add_FaviconChanged(CB(FaviconChangedEventHandler,[weak](View*,IUnknown*){if(auto tab=weak.lock())fetchIcon(tab);}),&token);
  if(auto security=AS(st,ICoreWebView2Settings8))security->put_IsReputationCheckingRequired(TRUE);
- shield(v,weak);if(prefs.value("limit",0))throttle(t);
+ shield(v,weak);if(prefs.value("limit",0)||prefs.value("upload",0))throttle(t);
  v->add_HistoryChanged(CB(HistoryChangedEventHandler,[weak](View*v,IUnknown*){
   auto t=weak.lock();if(!t||t->loading)return;auto u=READ(v,Source);
   bool changed=http(u)&&u!=t->lastVisit;if(changed)t->lastVisit=u;status(t,changed);
@@ -480,7 +486,7 @@ void initWeb(Ref t){
   });
  }),&token);
  v->add_WindowCloseRequested(CB(WindowCloseRequestedEventHandler,[weak](View*,IUnknown*){if(auto t=weak.lock();t&&!t->retired)send({{"event","close"},{"id",t->id}});}),&token);
- v->add_ContainsFullScreenElementChanged(CB(ContainsFullScreenElementChangedEventHandler,[weak](View*v,IUnknown*){auto t=weak.lock();if(!t||t->retired)return;int id=t->id;BOOL f=0;v->get_ContainsFullScreenElement(&f);if(id==active&&bool(f)!=full)defer([]{fullscreen();});}),&token);
+ v->add_ContainsFullScreenElementChanged(CB(ContainsFullScreenElementChangedEventHandler,[weak](View*v,IUnknown*){defer([weak]{syncMedia(weak);});}),&token);
  if(auto a=AS(v,ICoreWebView2_4))a->add_DownloadStarting(CB(DownloadStartingEventHandler,[weak](View*,ICoreWebView2DownloadStartingEventArgs*args){
   if(auto t=weak.lock();t&&!t->dead&&!t->retired)startDownload(t,args);else args->put_Cancel(TRUE);
  }),&token);
@@ -639,7 +645,9 @@ void command(J m){
  if(cmd=="news"){getNews();return;}
  if(cmd=="builtin"&&!priv){catalogInstall(m.value("index",-1));return;}
  if(cmd=="background"){background::control(m);return;}
+ if(cmd=="counters"){send({{"event","tasks"},{"ads",ads},{"trackers",trackers}});return;}
  if(cmd=="tasks"){tasks();return;}
+ if(cmd=="optimize"){eco(true);tasks();return;}
  if(cmd=="defaults"||cmd=="dns"){ShellExecute(win,L"open",cmd=="dns"?L"ms-settings:network-status":L"ms-settings:defaultapps",nullptr,nullptr,SW_SHOW);return;}
  if(cmd=="installStore"&&t&&id>0&&active==id&&t->v&&!t->dead&&!t->retired){store::start(READ(t->v,Source));return;}
  if(cmd=="channel"){updates::configure();return;}
@@ -665,7 +673,11 @@ void command(J m){
  }else if(cmd=="save"&&!priv&&m["data"].is_object()){
   auto fmt=saved.value("format","png");saved=m["data"];saved["format"]=fmt;SetTimer(win,2,700,nullptr);
  }else if(cmd=="settings"){
-  int oldZoom=prefs.value("zoom",100);auto rate=prefs.value("limit",0);prefs=m.at("prefs");bool previousLang=english;setLocale();if(previousLang!=english)jumpList();if(rate!=prefs.value("limit",0))for(auto&[i,a]:tabs)throttle(a);rules();privacy();
+  int oldZoom=prefs.value("zoom",100),up=prefs.value("upload",0);auto rate=prefs.value("limit",0);
+  auto& next=m.at("prefs");
+  bool changedRules=prefs.value("filters","")!=next.value("filters","")||prefs.value("allow","")!=next.value("allow","");
+  bool changedPrivacy=prefs.value("strict",false)!=next.value("strict",false)||prefs.value("passwords",false)!=next.value("passwords",false)||prefs.value("folder","")!=next.value("folder","");
+  prefs=next;bool previousLang=english;setLocale();if(previousLang!=english)jumpList();if(up!=prefs.value("upload",0)||rate!=prefs.value("limit",0))for(auto&[i,a]:tabs)throttle(a);if(changedRules)rules();if(changedPrivacy)privacy();
   reportBlocked();
   if(oldZoom!=prefs.value("zoom",100))
   for(auto&[k,a]:tabs)if(a->c&&k>=0)a->c->put_ZoomFactor(prefs.value("zoom",100)/100.);
@@ -744,28 +756,34 @@ void command(J m){
   if(cmd=="print"){if(auto a=AS(t->v,ICoreWebView2_16))a->ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER);}
  }
 }
-void eco(){
+void eco(bool force){
  MEMORYSTATUSEX ram{sizeof(ram)};GlobalMemoryStatusEx(&ram);
  SYSTEM_POWER_STATUS power{};QUERY_USER_NOTIFICATION_STATE mode{};
  bool saving=prefs.value("battery",true)&&GetSystemPowerStatus(&power)&&power.ACLineStatus==0;
  bool game=prefs.value("game",true)&&SUCCEEDED(SHQueryUserNotificationState(&mode))&&mode==QUNS_RUNNING_D3D_FULL_SCREEN;
- auto timeout=game||ram.dwMemoryLoad>=85?15000ULL:saving?60000ULL:60000ULL*prefs.value("minutes",5);
+ int target=clamp(prefs.value("ramMB",0),0,65536);
+ bool pressure=target>0&&memorySnapshot(false).bytes>=1024ULL*1024*target;
+ auto timeout=pressure||game||ram.dwMemoryLoad>=85?15000ULL:saving?60000ULL:60000ULL*prefs.value("minutes",5);
  for(auto&[id,t]:tabs){
   if(id<=0||!t->v||t->visible||t->loading||!t->hidden||pendingDownload(t))continue;
   auto a=AS(t->v,ICoreWebView2_3);if(!a)continue;
-  if(!prefs.value("eco",true)){if(t->sleep){a->Resume();t->sleep=false;status(t);}continue;}
-  if(t->sleep||GetTickCount64()-t->hidden<timeout)continue;
+  if(!force&&!prefs.value("eco",true)&&!target){
+   if(t->low){if(auto api=AS(t->v,ICoreWebView2_19))api->put_MemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);t->low=false;}if(t->sleep){a->Resume();t->sleep=false;status(t);}continue;}
+  if(t->suspending||t->sleep||(!force&&((!pressure&&!prefs.value("eco",true))||GetTickCount64()-t->hidden<timeout)))continue;
   BOOL audio=FALSE;if(auto b=AS(t->v,ICoreWebView2_8))b->get_IsDocumentPlayingAudio(&audio);
   if(audio){t->hidden=GetTickCount64();continue;}
-  a->TrySuspend(CB(TrySuspendCompletedHandler,[t](HRESULT hr,BOOL ok){
+  if(!t->low)if(auto api=AS(t->v,ICoreWebView2_19))t->low=SUCCEEDED(api->put_MemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW));
+  t->suspending=true;
+  if(FAILED(a->TrySuspend(CB(TrySuspendCompletedHandler,[t](HRESULT hr,BOOL ok){
+   t->suspending=false;
    if(t->dead||FAILED(hr)||!ok)return;
    if(t->visible){if(auto a=AS(t->v,ICoreWebView2_3))a->Resume();}
    else{t->sleep=true;status(t);}
-  }));
+  }))))t->suspending=false;
  }
 }
 LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
- if(msg==toolbarMessage){thumbnails();return 0;}
+
  if(msg==taskMessage){shellAction(int(w));return 0;}
  switch(msg){
  case WM_COPYDATA:{
@@ -775,7 +793,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
   if(painted)send({{"event","popup"},{"url",url}});else incoming=url;return TRUE;
  }
  case WM_APP+21:help();return 0;
- case WM_COMMAND:if(HIWORD(w)==THBN_CLICKED){shellAction(LOWORD(w)-799);return 0;}if(recovery){if(LOWORD(w)==703)openLog();if(LOWORD(w)==702)simpleGo();if(LOWORD(w)==701&&tabs.count(1)&&tabs[1]->v)tabs[1]->v->GoBack();}break;
+ case WM_COMMAND:if(recovery){if(LOWORD(w)==703)openLog();if(LOWORD(w)==702)simpleGo();if(LOWORD(w)==701&&tabs.count(1)&&tabs[1]->v)tabs[1]->v->GoBack();}break;
  case WM_APP:{unique_ptr<function<void()>> f((function<void()>*)l);try{(*f)();}catch(...){trace("Falha ao tratar comando interno");toast("Não foi possível completar esta ação.");}return 0;}
  case WM_GETMINMAXINFO:((MINMAXINFO*)l)->ptMinTrackSize={740,500};return 0;
  case WM_SIZE:if(recovery)simpleLayout();else if(shell)resize();return 0;
@@ -790,7 +808,7 @@ LRESULT CALLBACK proc(HWND h,UINT msg,WPARAM w,LPARAM l){
   if(pendingPurge){SetTimer(win,16,10000,nullptr);return 0;}
   drained=true;}
   if(!drained)return 0;
-  trace("Encerrando janela");closing=true;taskbar.Reset();background::manager.Reset();save();persistTransfers();if(!priv&&!recovery&&painted)DeleteFileW((base/L"session.open").c_str());for(auto&[id,t]:tabs)t->close();tabs.clear();for(auto&j:jobs)if(j.owner&&!j.owner->dead)j.owner->close();if(shell)shell->close();jobs.clear();exts.clear();profile.Reset();env.Reset();DestroyWindow(h);return 0;
+  trace("Encerrando janela");closing=true;leaveMedia(false);background::manager.Reset();save();persistTransfers();if(!priv&&!recovery&&painted)DeleteFileW((base/L"session.open").c_str());for(auto&[id,t]:tabs)t->close();tabs.clear();for(auto&j:jobs)if(j.owner&&!j.owner->dead)j.owner->close();if(shell)shell->close();jobs.clear();exts.clear();profile.Reset();env.Reset();DestroyWindow(h);return 0;
  }
  case WM_DESTROY:PostQuitMessage(0);return 0;
  }

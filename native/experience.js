@@ -7,7 +7,7 @@ function selectLanguage(lang){
 }
 function setLanguage(){
  document.documentElement.lang=englishUI?'en-US':'pt-BR';
- Object.assign(names,{news:L('Notícias e novidades','News & updates'),timeline:L('Linha do tempo','Timeline')});
+ Object.assign(names,{performance:L('Desempenho','Performance'),news:L('Notícias e novidades','News & updates'),timeline:L('Linha do tempo','Timeline')});
  addr.placeholder=addressLabel();translateUI()
 }
 function languageChoice(){

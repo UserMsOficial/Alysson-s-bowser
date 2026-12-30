@@ -81,6 +81,7 @@ function retry(){
  let t=cur();act('close');t.live=false;t.type=t.url?'web':'home';select(t.id)
 }
 function extraEvent(m){
+ if(m.event==='tasks')updateMeter(m);
  if(m.event==="background")bgPanel(m.items);
  if(m.event==='shield'){let t=tabs.find(a=>a.id===m.id);if(t&&hostOf(t.url)===m.host){t.blocked=m.count;showShield()}}
  if(m.event==='crash'){
@@ -89,7 +90,6 @@ function extraEvent(m){
  if(m.event==='hash'){if(m.value)prompt('SHA-256 do arquivo • Ctrl+C para copiar',m.value);else toast('Falha ao ler arquivo.')}
  if(m.event==='tasks'&&$('#stats')){
   $('#stats').textContent=m.ads+' anúncios · '+m.trackers+' rastreadores bloqueados nesta sessão';
-  $('#processes').innerHTML=m.list.map(p=>'<div class="line">'+(['Navegador','Página','Utilitário','Isolamento','GPU'][p.kind]||'Outro')+' · PID '+Number(p.pid)+'<span>'+mb(p.ram)+'</span></div>').join('')
  }
 }
 function bg(action,key){let url=action==='new'?prompt('Link público HTTPS para PDF, ZIP, MP3 ou MP4. O Windows mantém a transferência após o fechamento. Não use links privados.') : '';if(action!=='new'||url)post('background',{action,key,url})}

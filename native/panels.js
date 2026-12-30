@@ -1,5 +1,6 @@
 function tabGlyph(type){
  const shape={
+ performance:"M3 18a10 10 0 1 1 18 0M12 14l6-6M4 18h16",
  settings:'M4 6h16M4 12h16M4 18h16M9 4v4m6 2v4m-7 2v4',
  history:'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2',
  jobs:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
