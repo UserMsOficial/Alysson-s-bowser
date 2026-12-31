@@ -24,6 +24,16 @@ As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. E
 
 [Fontes](https://github.com/UserMsOficial/Alysson-s-bowser/tree/fonte/estavel) · [API interna](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/docs/API.md) · [Guia de contribuição](https://github.com/UserMsOficial/Alysson-s-bowser/blob/fonte/estavel/CONTRIBUTING.md)
 
+## Aether Accounts · A partir da build 10113
+
+- Clique no avatar e escolha **Criar conta local**. Não precisa de e-mail.
+- A conta Principal mantém os dados antigos. As novas contas começam vazias.
+- Cada conta separa favoritos, histórico, sessões, senhas e extensões. A troca reinicia o Aether.
+- Se definir uma senha, guarde-a. O navegador não oferece recuperação online. Para compartilhar o computador com outras pessoas, use contas do Windows separadas.
+- Em **Identidades desta aba**, você ainda pode separar sessões dentro da mesma conta. **Visitante** abre uma sessão privada sem carregar o perfil.
+
+Confira o número da build na [última publicação](https://github.com/UserMsOficial/Alysson-s-bowser/releases/latest) antes de instalar.
+
 ## Beta 1.0 · Build 10112
 
 - Limpe uma identidade ou todas, incluindo o painel ChatGPT.

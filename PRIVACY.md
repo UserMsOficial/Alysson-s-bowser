@@ -1,7 +1,7 @@
 # Privacy Policy — Aether Browser
 
 **Last updated: December 30, 2026**  
-**Applies to: Aether Browser Beta 1.0 for Windows (build 10112)**
+**Applies to: Aether Browser Beta 1.0 for Windows (builds 10112 and 10113)**
 
 Aether Browser is an independent desktop browser maintained through the [Aether Browser project](https://github.com/UserMsOficial/Alysson-s-bowser) by GitHub user [UserMsOficial](https://github.com/UserMsOficial). This policy explains how the browser handles information, what is stored on your device, and when information is sent to external services.
 
@@ -31,6 +31,14 @@ Deferring an update stores its build number and reminder time locally. The panel
 General autofill is disabled by the application. Password saving is off by default in the standard profile and can be enabled in settings. Additional browsing identities and isolated tabs do not use the application's standard password-saving option.
 
 Local diagnostics may be written to `logs.txt` and a rotated previous log in the application or profile folder. They are intended for troubleshooting, not automatic upload to the project. Review these files before sharing them with anyone.
+
+### Local accounts in build 10113
+
+Aether Accounts stores account names, colors, optional pictures, the selected profile identifier and optional salted password verifiers locally. The catalog in `Accounts/accounts.db` uses SQLite with a Windows DPAPI-protected payload. Aether does not upload these details, require an email address or provide cloud recovery. The profile photo is cropped and re-encoded on your device. The original file is untouched.
+
+The Main account keeps your original profile. Each new account has its own WebView2 folder, saved browser state, vault, extensions and download records. Site identities share bookmarks and history only within their local account. Clear data applies within the current account. Update files, diagnostic logs and downloaded files may be accessible across accounts. Guest starts a separate private session. Files you download in Guest remain on disk.
+
+The optional password gates access through the browser. It does not encrypt all profile files with that password or prevent other programs or people with access to your Windows session from reading data. For shared computers, use separate Windows accounts. There is no password reset service.
 
 ## 3. Websites, sign-ins and search engines
 
