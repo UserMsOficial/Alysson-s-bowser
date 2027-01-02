@@ -12,13 +12,21 @@ Se você usa a compilação 10107 ou anterior, feche o navegador e execute o ins
 
 As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. Esta versão ainda não tem certificado Authenticode. Mantenha as proteções do Windows ativas.
 
+## Beta 1.0 · Build 10114
+
+- Abas inativas podem liberar memória após 30 minutos. Ao reabrir, formulários não enviados podem se perder. Ajuste em Desempenho.
+- O painel mede a RAM privada dos processos. A opção de preparar a próxima aba começa desligada.
+- Em Configurações, salve favoritos e histórico em um arquivo .aether protegido por senha. A restauração mescla os dados. Senhas de sites e cookies ficam no computador.
+- O Shield reconhece subdomínios do mesmo site. Ao desligar o Shield, a interceptação de requisições para.
+- Saíram o clima, o papel de parede, o painel ChatGPT, a barra de serviços, a galeria local, a importação do antigo Ryuu, os limites de rede, as transferências BITS e a meta de RAM.
+
 ## Uso
 
 - Em Configurações, escolha Idioma, Aparência ou Identidades por site.
 - Clique no botão de pessoa junto ao endereço e escolha uma identidade. Cada perfil separa cookies e sessões. Favoritos, histórico comum e transferências pertencem ao aplicativo. A aba isolada usa uma instância adicional e consome mais memória.
-- Abra Notícias e novidades para consultar a BBC e as notas da versão. A linha do tempo é local e usa o histórico de navegação.
-- A galeria em Extensões inclui dois complementos locais opcionais. Revise as permissões antes de instalar qualquer pacote.
-- Use Ctrl+Shift+A para encontrar abas e F8 para abrir o diagnóstico.
+- Abra Notícias e novidades para consultar a BBC e as notas da versão. A consulta só ocorre ao abrir a aba. A atividade recente fica em Histórico.
+- Revise as permissões antes de instalar qualquer pacote.
+- Use Ctrl+Shift+A para encontrar abas e comandos e F8 para abrir o diagnóstico.
 
 ## Desenvolvimento
 

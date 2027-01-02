@@ -1,7 +1,7 @@
 # Privacy Policy — Aether Browser
 
 **Last updated: December 30, 2026**  
-**Applies to: Aether Browser Beta 1.0 for Windows (builds 10112 and 10113)**
+**Applies to: Aether Browser Beta 1.0 for Windows (builds 10112 to 10114)**
 
 Aether Browser is an independent desktop browser maintained through the [Aether Browser project](https://github.com/UserMsOficial/Alysson-s-bowser) by GitHub user [UserMsOficial](https://github.com/UserMsOficial). This policy explains how the browser handles information, what is stored on your device, and when information is sent to external services.
 
@@ -44,7 +44,7 @@ The optional password gates access through the browser. It does not encrypt all 
 
 When you visit a website, enter a search, submit a form, sign in to an account (such as Gmail), upload a file or download content, the destination website and its service providers may receive your IP address, browser information, requested addresses, cookies, and the information you provide to them.
 
-Search terms entered for a web search are sent to the search provider you select: Google, DuckDuckGo, Bing or Brave. The optional ChatGPT panel and links to other online services connect to their respective providers when used. The ChatGPT panel uses a separate browsing profile and does not automatically receive the contents of your other tabs.
+Search terms entered for a web search are sent to the search provider you select: Google, DuckDuckGo, Bing or Brave. In earlier builds, the optional ChatGPT panel and links to other online services connect to their respective providers when used. That panel used a separate browsing profile and did not automatically receive the contents of your other tabs.
 
 Aether Browser does not operate the accounts you use on third-party websites. Their own privacy policies apply to their processing of your information.
 
@@ -67,9 +67,9 @@ You can manage optional diagnostic data through Windows Settings → Privacy & s
 | EasyList / EasyPrivacy | The Shield can retrieve advertising and tracking filter lists, including EasyList Portuguese, from their distribution servers. Filtering takes place locally; browsing history is not sent to those servers for matching. Automatic list updates can be disabled. |
 | Google Chrome Web Store | Installing supported store extensions, or enabling their automatic updates, can send the extension identifier and ordinary request information to Google's download servers. |
 | BBC | Opening the News page in a normal window can fetch the BBC RSS feed for the interface language. Your browsing history is not sent to BBC for this feature. |
-| Open-Meteo | If you configure the weather feature, the city name you enter is sent to the geocoding service, and the resulting coordinates are sent to the weather service. Remove the configured city to stop these weather requests. |
+| Open-Meteo (through build 10113) | If you configure the weather feature, the city name you enter is sent to the geocoding service, and the resulting coordinates are sent to the weather service. Remove the configured city to stop these weather requests. |
 | Preconnection | If enabled, the browser may initiate network connections to up to two domains from local browsing history before you explicitly open those pages. This can reveal your IP address and network interest to those services. You can turn this feature off. |
-| Windows services | Installation and maintenance of WebView2, Windows background downloads (BITS), download reputation checks, and other Windows features may contact Microsoft or the destination server as necessary. |
+| Windows services | Installation and maintenance of WebView2, background downloads (BITS through build 10113), download reputation checks, and other Windows features may contact Microsoft or the destination server as necessary. |
 
 External providers may also process request times, technical identifiers and connection information under their own policies, potentially outside your country.
 
@@ -103,7 +103,7 @@ Depending on your settings and profile, you can:
 - Choose one identity or all to clear site data, cache, stored passwords or permission settings. Open sites can create new data. Private windows manage their own temporary profiles.
 - Remove bookmarks, clear download history, disable password saving and clear saved passwords.
 - Clear WebView2 site data and cache, and reset site settings and permissions. Clearing site data may sign you out.
-- Disable optional weather, preconnection, filter-list updates and store extension updates.
+- Disable optional preconnection, filter-list updates and store extension updates.
 - Remove installed extensions or use a private window or isolated tab.
 
 Uninstalling Aether Browser normally preserves the local profile and shared WebView2 Runtime. To remove remaining browser-specific local data, close the browser and remove its profile directory and any retained application diagnostic files, after backing up information you want to keep. Downloaded files and original imported data are separate and must be removed separately if desired. Deleting local data does not delete information previously sent to websites or external providers.
@@ -121,3 +121,9 @@ Where applicable, you may exercise privacy rights concerning personal informatio
 Aether Browser uses platform security measures, local data protection, certificate validation and signed-update verification to help protect user information. These measures reduce risks but cannot guarantee absolute security, complete anonymity or protection against compromised devices, websites or third-party software.
 
 This policy is specific to the stated release and may be updated as the browser's data handling changes. The current policy and its revision history are available in the official project repository.
+
+## Changes in build 10114
+
+History moves to a per-account SQLite file encrypted with Windows DPAPI. A portable backup is optional. The browser encrypts bookmarks and history locally with a password you choose. The backup excludes passwords, cookies and session tokens stored by WebView2. Bookmarks and URLs can still contain private information. Keep the file and its password safe. We cannot reset this password.
+
+News loads when you open its tab. Weather, the ChatGPT panel and new BITS transfers are removed. Earlier data may remain on disk. Clear all identities to remove old panel browsing data.
