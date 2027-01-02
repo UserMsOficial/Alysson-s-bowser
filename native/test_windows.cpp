@@ -111,7 +111,9 @@ bool runtimeTest(const fs::path &folder) {
                   return;
                 }
                 cout << "Media host, frame restoration and RAM sampling OK" << endl;
-                prefs["shield"] = true;
+                prefs["shield"] = false;interception(tab);require(!tab->interception);
+                prefs["shield"] = true;interception(tab);require(tab->interception!=0);
+                cout<<"Shield filter disabled and enabled OK"<<endl;
                 extraRules.insert("blocked.invalid");
                 auto site = folder.parent_path() / L"site";
                 fs::create_directory(site);
@@ -257,8 +259,10 @@ bool runtimeTest(const fs::path &folder) {
       }
       if (st == COREWEBVIEW2_DOWNLOAD_STATE_COMPLETED) {
         auto file = fs::path(wide(READ(op, ResultFilePath)));
+        cout<<"Download completed, expected directory="<<fs::equivalent(file.parent_path(),folder)<<" blocked requests="<<tab->blocked<<" interception="<<tab->interception<<endl;
         require(fs::equivalent(file.parent_path(), folder));
         auto data = readSmall(file, 32 * 1024 * 1024);
+        cout<<"Read "<<data.size()<<" bytes"<<endl;
         if (stage == 0) {
           require(tab->blockedHosts.count("blocked.invalid") > 0);
           cout << "Shield WebView2 request and counter OK" << endl;

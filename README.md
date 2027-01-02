@@ -17,7 +17,7 @@ As atualizações verificam assinatura do manifesto e SHA-256 por arquitetura. E
 - Abas inativas podem liberar memória após 30 minutos. Ao reabrir, formulários não enviados podem se perder. Ajuste em Desempenho.
 - O painel mede a RAM privada dos processos. A opção de preparar a próxima aba começa desligada.
 - Em Configurações, salve favoritos e histórico em um arquivo .aether protegido por senha. A restauração mescla os dados. Senhas de sites e cookies ficam no computador.
-- O Shield reconhece subdomínios do mesmo site. O modo rigoroso também filtra fontes e folhas de estilo.
+- O Shield reconhece subdomínios do mesmo site. Ao desligar o Shield, a interceptação de requisições para.
 - Saíram o clima, o papel de parede, o painel ChatGPT, a barra de serviços, a galeria local, a importação do antigo Ryuu, os limites de rede, as transferências BITS e a meta de RAM.
 
 ## Uso

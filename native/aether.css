@@ -102,8 +102,8 @@ span.fileGlyph,.addonIcon{background:var(--stroke)}
 #accountName{width:100%;background:var(--base);margin:8px 0 10px}
 .accountColors button{height:27px;width:27px;border-radius:50%;padding:0;margin:2px}
 .accountColors [aria-pressed=true]{outline:2px solid var(--fg);outline-offset:2px}
-#backupDialog{max-width:min(490px,90vw);padding:26px;background:var(--base);color:var(--text);border:1px solid var(--line);border-radius:16px}
+#backupDialog{max-width:min(490px,90vw);padding:26px;background:var(--base);color:var(--fg);border:1px solid var(--stroke);border-radius:16px}
 #backupDialog::backdrop{background:#0009}
 #backupDialog label{justify-content:space-between;margin-block:12px}
-#backupDialog input{background:var(--card);padding:9px;border:1px solid var(--muted);border-radius:8px}
+#backupDialog input{background:var(--panel);padding:9px;border:1px solid var(--muted);border-radius:8px}
 .tab.discarded{opacity:.72;border-bottom:1px dashed var(--accent)}

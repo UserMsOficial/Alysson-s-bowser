@@ -95,7 +95,7 @@ function go(s){
  else url=searchUrl(s.replace(/^\?/,''));
  if(prefs.shield&&!exceptionFor(hostOf(url)))url=cleanLink(url,prefs.cleanLinks,prefs.httpsFirst);
  if((prefs.httpsOnly||cur().space===4)&&url.startsWith('http:'))return toast(L('HTTP bloqueado. Use HTTPS.','HTTP blocked. Use HTTPS.'));
- addr.blur();let t=cur();if(t.space===5)return add(url);let target=t.space===4?4:(assigned(url)||t.space||0);if((t.live||t.prior)&&target!==(t.space||0))return add(url,'web',true,target);Object.assign(t,{space:target,prior:null,type:'web',title:'',icon:'',url,live:true});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url,space:t.space});persistLater()
+ addr.blur();let t=cur();if(t.space===5)return add(url);let target=t.space===4?4:(assigned(url)||t.space||0);if((t.live||t.prior)&&target!==(t.space||0))return add(url,'web',true,target);Object.assign(t,{space:target,prior:null,type:'web',title:'',icon:'',url,live:true,discarded:false});panel='';$('#rail').hidden=true;tabstrip();render();act('go',{url,space:t.space});persistLater()
 }
 addr.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go(addr.value);if(e.key==='Escape'){addr.blur();tabstrip()}};addr.onfocus=()=>addr.select();
 function favorite(){let {url,title}=cur();if(!url)return;if(priv)return toast('Favoritos privados não são salvos.');let i=stars.findIndex(s=>s.url===url);if(i<0&&(!recordable(url)||cur().space>=4))return toast(L("Este link não pode ser salvo.","This link cannot be saved."));if(i<0)stars.unshift({url,title,date:Date.now()});else stars.splice(i,1);tabstrip();persist();toast(i<0?'Favorito salvo':'Favorito removido')}

@@ -69,23 +69,19 @@ void rules(){
 int ads=0,trackers=0;
 void interception(Ref t){
  if(!t||!t->v||t->dead)return;
- int mode=!prefs.value("shield",true)?0:prefs.value("rigorous",false)?2:1;
- if(mode==t->interception)return;
+ bool enabled=prefs.value("shield",true);
+ if(enabled==(t->interception!=0))return;
  auto v=t->v;auto api=AS(v,ICoreWebView2_22);
- auto apply=[&](int level,bool add){
-  if(!level)return;
-  for(int i=0;i<=COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER;i++){
-   auto kind=static_cast<COREWEBVIEW2_WEB_RESOURCE_CONTEXT>(i);
-   if(level==2?i!=0:i==0||kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT||kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET)continue;
-   if(api){
-    auto all=COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL;
-    if(add&&SUCCEEDED(api->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*",kind,all)))continue;
-    if(!add)api->RemoveWebResourceRequestedFilterWithRequestSourceKinds(L"*",kind,all);
-   }
-   if(add)v->AddWebResourceRequestedFilter(L"*",kind);else v->RemoveWebResourceRequestedFilter(L"*",kind);
-  }
- };
- apply(t->interception,false);apply(mode,true);t->interception=mode;
+ auto kind=COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL;
+ auto sources=COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL;
+ // WebView2 may omit requests if the wildcard is registered by context.
+ if(enabled){
+  if(api&&SUCCEEDED(api->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*",kind,sources)))t->interception=2;
+  else if(SUCCEEDED(v->AddWebResourceRequestedFilter(L"*",kind)))t->interception=1;
+ }else{
+  auto hr=t->interception==2&&api?api->RemoveWebResourceRequestedFilterWithRequestSourceKinds(L"*",kind,sources):v->RemoveWebResourceRequestedFilter(L"*",kind);
+  if(SUCCEEDED(hr))t->interception=0;
+ }
 }
 void shield(Ptr<View> v,weak_ptr<Tab> weak){
  EventRegistrationToken tok{};

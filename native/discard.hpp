@@ -20,6 +20,7 @@ void release(Ref t, bool manual, const string &url) {
     return;
   }
   int id = t->id;
+  purgeSite(t);
   t->close();
   tabs.erase(id);
   send({{"event", "discarded"}, {"id", id}});
