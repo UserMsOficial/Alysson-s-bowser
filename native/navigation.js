@@ -4,7 +4,7 @@ function addressLabel(){return (englishUI?'Search with ':'Pesquisar com ')+(Obje
 const light=matchMedia('(prefers-color-scheme: light)');
 light.addEventListener('change',()=>{if(ready)theme()});
 const normalize=s=>String(s).normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-const aliases=['senha login credenciais password','clima cidade temperatura previsao tempo meteorologia','escuro claro tema modo windows aparencia','motor busca pesquisa buscador google duckduckgo bing brave','cookies permissao permissoes site dominio','rastreadores bloqueador anuncios shield publicidade adblock','transferencias baixar pasta downloads arquivos','favoritos bookmarks importar marcadores','memoria ram suspender desempenho economia bateria jogo','personalizar cores cor destaque degrade','painel lateral discord spotify whatsapp chatgpt','fundo parede imagem wallpaper','versao atualizar atualizacoes update','diagnostico log logs erro falha','rede dns conexao internet','som audio silencioso','atalho atalhos teclado','extensao extensoes complemento plugins'];
+const aliases=['senha login credenciais password','escuro claro tema modo windows aparencia','motor busca pesquisa buscador google duckduckgo bing brave','cookies permissao permissoes site dominio','rastreadores bloqueador anuncios shield publicidade adblock','transferencias baixar pasta downloads arquivos','favoritos bookmarks importar marcadores','memoria ram suspender desempenho economia bateria jogo','personalizar cores cor destaque degrade','painel lateral discord spotify whatsapp chatgpt','fundo parede imagem wallpaper','versao atualizar atualizacoes update','diagnostico log logs erro falha','rede dns conexao internet','som audio silencioso','atalho atalhos teclado','extensao extensoes complemento plugins'];
 function similar(word,term){
  if(word.includes(term))return true;
  if(term.length<5||Math.abs(term.length-word.length)>1)return false;
@@ -68,13 +68,17 @@ function siteIcon(b,url){
 }
 function tabSearch(){
  let rail=$('#rail');rail.replaceChildren();rail.hidden=false;panel='tabSearch';
- const query=document.createElement('input');query.placeholder='Buscar aba pelo título ou endereço';query.setAttribute('aria-label',query.placeholder);query.className='hint';rail.append(query);
+ const query=document.createElement('input');query.placeholder=L('Buscar abas e comandos','Search tabs and commands');query.setAttribute('aria-label',query.placeholder);query.className='hint';rail.append(query);
  let found=[];function refresh(){
   while(rail.lastChild&&rail.lastChild!==query)rail.lastChild.remove();if(!query.isConnected)rail.append(query);found=tabs.filter(t=>normalize([t.group,t.title,t.url,names[t.type]].join(' ')).includes(normalize(query.value)));
-  for(const t of found){let b=document.createElement('button');b.className='hint';b.textContent=t.title||t.url||names[t.type];siteIcon(b,t.url);b.onclick=()=>select(t.id);rail.append(b)}
+  for(const key of ['settings','performance','history','jobs','stars','news','extensions']){
+   if(priv&&['history','extensions'].includes(key))continue;
+   if(normalize(names[key]||key).includes(normalize(query.value)))found.push({action:key,title:'→ '+names[key]})
+  }
+  for(const t of found){let b=document.createElement('button');b.className='hint';b.textContent=t.title||t.url||names[t.type];if(!t.action)siteIcon(b,t.url);b.onclick=()=>t.action?page(t.action):select(t.id);rail.append(b)}
   layout()
  }
- query.oninput=refresh;query.onkeydown=e=>{if(e.key==='Enter'&&found[0])select(found[0].id)};
+ query.oninput=refresh;query.onkeydown=e=>{if(e.key==='Enter'&&found[0])rail.querySelector('button')?.click()};
  refresh();post('focus');query.focus()
 }
 function tabKeys(e){

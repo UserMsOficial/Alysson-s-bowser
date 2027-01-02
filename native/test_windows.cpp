@@ -304,7 +304,8 @@ int main(int argc, char **argv) {
       require(runtimeTest(dir / "downloads"));
       return 0;
     }
-    if (argc == 2) {
+    bool local=argc==2&&string(argv[1])=="--local";
+    if (argc == 2&&!local) {
       string id = "gighmmpiobklfepjocnamgkkbiglidom";
       auto crx = string(argv[1]) == "--store" ? store::fetch(id) : readSmall(argv[1], 128 * 1024 * 1024);
       crx3::verify(crx, id, store::checkSignature);
@@ -318,7 +319,8 @@ int main(int argc, char **argv) {
       cout << "WebView2 install, activation and removal OK" << endl;
       return 0;
     }
-    auto dir = fs::absolute(L"Simulacao");
+    auto dir = local?uniquePath(fs::temp_directory_path()):fs::absolute(L"Simulacao");
+    if(local)require(fs::create_directory(dir));
     base = dir;
     J snapshot = {{"stars", J::array({"test"})}, {"history", J::array()}, {"prefs", J::object()}};
     require(writeJson(base / L"state.bak", snapshot));
@@ -334,6 +336,15 @@ int main(int argc, char **argv) {
     require(readSmall(base / L"state.json", 8192).find("second") == string::npos);
     require(!http("https://user:password@example.org") && !http("javascript:alert(1)") &&
             http("https://example.org/"));
+    saved["history"]=J::array({J{{"url","https://history.example/"}}});
+    commitProfile();
+    require(profileSynced()&&readState(base/L"state.json")["history"].empty());
+    { ProtectedDocument history;history.openFile(base/L"history.db",false);
+      require(history.read()==saved["history"]); }
+    require(readSmall(base/L"history.db",102400).find("history.example")==string::npos);
+    require(isolated_data::owner(L"123-456-789")==123&&!isolated_data::owner(L"123-old-789"));
+    require(memorySnapshot(false).bytes>0);
+    saved["history"]=J::array();commitProfile();
     cout << "DPAPI, previous generation and URL validation OK" << endl;
     require(security::sameSecureOrigin("https://app.example:443/a", "https://app.example/"));
     require(!security::sameSecureOrigin("https://app.example/", "https://app.example:4040/"));
@@ -352,6 +363,15 @@ int main(int argc, char **argv) {
     require(!loadRecords(path, true).is_array() && !saveRecords(path, J::array()) &&
             readSmall(path, 8192) == "invalid");
     cout << "Local record encryption, recovery, origin checks and extension policy OK" << endl;
+    if(local){
+     auto root=base/L"Isolated";
+     auto live=root/(to_wstring(GetCurrentProcessId())+L"-123-1");
+     fs::create_directories(live);fs::create_directories(root/L"keep");
+     fs::create_directories(root/L"4294967294-123-1");
+     isolated_data::sweep(root);
+     require(fs::exists(live)&&fs::exists(root/L"keep")&&!fs::exists(root/L"4294967294-123-1"));
+     fs::remove_all(dir);return 0;
+    }
     auto cfg = readChannel("canal.json");
     pin(cfg);
     auto meta = readSmall(dir / "update.json", 65536), sig = readSmall(dir / "update.sig", 512);

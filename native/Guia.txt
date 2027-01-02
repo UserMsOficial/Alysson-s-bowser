@@ -25,7 +25,6 @@ Na Chrome Web Store, abra a página de uma extensão e clique em Instalar extens
 
 Desempenho
 O modo econômico solicita a suspensão de abas inativas. O WebView2 avalia se a suspensão é possível. O navegador preserva abas com áudio em reprodução. A restauração de sessão recarrega os endereços sob demanda, sem garantir a recuperação de formulários.
-O painel opcional do ChatGPT só carrega ao abrir. Usa uma sessão separada, sem acesso automático às abas. O serviço pode exigir login.
 
 Atualizações
 A janela principal verifica o GitHub na abertura e a cada seis horas. Quando uma atualização assinada estiver disponível, selecione Atualizar e reiniciar ou Adiar por 24 horas. Aguarde os downloads em andamento ou cancele-os. O navegador verifica a assinatura do manifesto e a integridade dos arquivos antes da troca. O perfil é mantido. Use a pasta padrão por usuário para dispensar permissões de administrador.
@@ -35,14 +34,12 @@ F8 abre logs.txt na pasta do aplicativo ou, sem permissão de escrita, no perfil
 
 Beta 1.0
 Use o botão direito sobre a aba para fixar, duplicar, agrupar por nome e cor ou fechar as outras. Para retirar do grupo, apague o nome e confirme. Ctrl+1 a 8 seleciona uma posição e Ctrl+9 abre a última aba. Ctrl+Page Up e Page Down alternam as abas. O botão ◫ exibe dois sites lado a lado.
-Em Configurações, ative abas verticais e atalhos da barra lateral. Clima e pré-conexão são opcionais e fazem solicitações externas. O modo jogo e a bateria ajustam a suspensão automática. Aether Shield inclui filtros locais de terceiros e aceita domínios adicionais e exceções. Há sites com anúncios e conteúdo no mesmo domínio. A proteção depende também da reputação do WebView2.
-Em Downloads, Adicionar link usa o BITS do Windows para PDF, MP4, MP3 ou ZIP públicos por HTTPS. O servidor precisa aceitar transferências em partes. A transferência pode continuar com o navegador fechado e será conferida ao reabrir. Downloads comuns usam o WebView2 e a retomada depende da sessão. O limite de rede por aba também afeta a navegação e não controla o BITS.
 Dados do perfil incluem state.bak, downloads.json e extensions.json. Os arquivos da extensão em uso precisam permanecer disponíveis. A atualização automática de extensões é opcional e limitada a pacotes assinados instalados pela integração da Chrome Web Store com permissões compatíveis.
 
 Configurações e privacidade
 A pesquisa aceita palavras aproximadas e sem acentos. Escolha Google, DuckDuckGo, Bing ou Brave, o tema claro, escuro ou do Windows e importe favoritos de um arquivo HTML exportado pelo Chrome, Edge ou Firefox. Ctrl+Shift+A busca abas. Use as setas, Home, End e Delete com a aba em foco.
 Os ícones são guardados localmente após a visita. A primeira visita a um site antigo pode ser necessária. O escudo ao lado do endereço mostra bloqueios e permite uma exceção. EasyList, EasyPrivacy e EasyList Portuguese têm atualização automática opcional. O Shield interpreta regras de domínio, caminhos simples e seletores de classe e ID. Não executa scripts das listas. Recarregue as páginas após alterar regras. A proteção WebRTC depende do runtime e vale após reiniciar.
-A cidade do clima é enviada ao Open-Meteo quando preenchida. A pré-conexão, se ativada, contata até dois domínios do histórico antes de abrir a página. Desative essas opções para evitar tais requisições.
+A pré-conexão, se ativada, contata até dois domínios do histórico antes de abrir a página. Desative essas opções para evitar tais requisições.
 A cópia state.bak conserva a geração anterior. O perfil protegido depende da conta do Windows. Exporte dados antes de migrar de conta. O histórico de downloads e os metadados de extensões ficam em arquivos separados. Não envie esses arquivos ou logs sem revisar o conteúdo.
 Se a conexão falhar, uma atualização já verificada continua pendente. Sem aviso verificado, é possível navegar offline. O Windows deve ter o WebView2 Evergreen disponível. Em redes restritas, solicite à equipe de TI a instalação do runtime. Uma extensão pode depender de APIs ausentes. Downloads autenticados não podem ser retomados pelo BITS de outra sessão.
 
@@ -54,7 +51,7 @@ Segurança e privacidade
 Abra Menu > Nova aba isolada para iniciar uma sessão sem extensões ou senhas salvas. Essa aba aceita páginas HTTPS. Arquivos baixados ficam no disco. Feche também as janelas de login abertas pela aba.
 Em Configurações > Segurança, ative Somente HTTPS para bloquear páginas HTTP em todas as abas. Sites antigos e aparelhos na rede local podem parar de abrir. Certificados inválidos são recusados.
 Confira o endereço antes de permitir o uso da câmera, do microfone ou da localização. Para remover autorizações antigas, use Redefinir permissões e ajustes na identidade escolhida.
-O Windows protege os registros locais de downloads, a fila em segundo plano e o catálogo de extensões. Outros programas com acesso à sua conta podem ter acesso aos dados. O WebView2 gerencia senhas e cookies.
+O Windows protege os registros locais de downloads e o catálogo de extensões. Outros programas com acesso à sua conta podem ter acesso aos dados. O WebView2 gerencia senhas e cookies.
 
 Dados e atualizações
 Em Configurações, escolha a identidade ou Todas antes de limpar. Sites abertos podem criar cookies de novo. Histórico, favoritos e lista de downloads são compartilhados.
@@ -69,3 +66,6 @@ A conta Principal mantém os dados que já estavam neste computador. Cada conta 
 A troca reinicia o navegador. Salve os formulários e conclua os downloads. A lista de downloads é separada, mas arquivos salvos no disco continuam acessíveis pelo Windows.
 Para bloquear, crie uma senha e clique em Bloquear. Não há recuperação de senha. Outras pessoas que usam o mesmo computador devem ter contas do Windows separadas.
 Visitante abre uma sessão privada sem carregar sua conta. Feche a janela e reabra o navegador para voltar.
+
+Em Desempenho, escolha se o navegador pode liberar a memória de abas inativas após 30 minutos. Ao voltar, a página recarrega e formulários podem se perder.
+Em Configurações, crie um backup com senha dos favoritos e do histórico. Guarde a senha. Ela não pode ser recuperada.

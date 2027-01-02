@@ -169,7 +169,7 @@ void create(int id, string url, shared_ptr<PopupRequest> popup, int space, Conte
   auto hr =
       startContext(nullptr, dir.c_str(), options,
                    CB(CreateCoreWebView2EnvironmentCompletedHandler,
-                      [attach](HRESULT result, Env *e) { attach(AS(e, ICoreWebView2Environment10)); }));
+                      [attach,dir](HRESULT result, Env *e) { auto ctx=AS(e, ICoreWebView2Environment10); isolated_data::watch(ctx,dir); attach(ctx); }));
   options->Release();
   if (FAILED(hr))
     attach({});

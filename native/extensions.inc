@@ -210,6 +210,12 @@ void offerExtension(fs::path path, shared_ptr<ImportFolder> temp, string storeId
         MessageBoxW(win, wide(msg).c_str(), brand, MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2) != IDYES)
       return;
     msg += "\n\n" + title.substr(0, 120);
+    if(j.contains("optional_permissions")||j.contains("optional_host_permissions"))
+      msg+=english?"\nOptional access can be requested later.":"\nA extensão pode solicitar permissões opcionais depois.";
+    for(auto k:{"host_permissions","permissions","content_scripts"})
+      if(j.contains(k)&&(j[k].dump().find("<all_urls>")!=string::npos||j[k].dump().find("://*/")!=string::npos)){
+        msg+=english?"\nWarning: access across websites.":"\nAtenção: acesso a vários sites.";break;
+      }
     for (auto k :
          {"permissions", "optional_permissions", "host_permissions", "optional_host_permissions",
           "content_scripts", "externally_connectable", "web_accessible_resources", "oauth2"})

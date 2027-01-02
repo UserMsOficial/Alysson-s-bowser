@@ -1,0 +1,78 @@
+name: Aether Browser CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: source
+          persist-credentials: false
+      - name: Compilar para Windows x64
+        working-directory: source
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix nsis nlohmann-json3-dev
+          sed '/^[$]CXX .*native\/main.cpp/,$d' native/compilar.sh > native/dependencias.sh
+          bash native/dependencias.sh
+          export CXX=x86_64-w64-mingw32-g++-posix
+          tail -4 native/compilar.sh | bash -e &
+          compiler=$!
+          x86_64-w64-mingw32-windres native/accounts.rc -O coff -o build/accounts.o
+          x86_64-w64-mingw32-g++-posix -std=c++20 -Os -DNDEBUG -Ibuild native/test_windows.cpp -static -s build/mz.o build/messages.o build/accounts.o -o build/validar.exe -lole32 -loleaut32 -luuid -lshlwapi -ldwmapi -lcrypt32 -lshell32 -lgdi32 -lwinhttp -lbcrypt -lbits
+          wait "$compiler"
+      - name: Testar interface com Playwright
+        env:
+          CHROME: /usr/bin/google-chrome
+        working-directory: source
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-fund --no-audit playwright@1.56.1
+          bash native/test-ui.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: validar-contas
+          retention-days: 1
+          path: |
+            source/build/validar.exe
+            source/build/Aether.exe
+            source/build/WebView2Loader.dll
+  contas:
+    needs: compilar
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: validar-contas
+      - name: Testar histórico protegido, memória e limpeza de pastas
+        run: .\validar.exe --local
+      - name: Testar downloads no WebView2
+        run: .\validar.exe --files
+      - name: Testar SQLite, DPAPI e diálogo de senha
+        timeout-minutes: 2
+        run: .\validar.exe --accounts
+      - name: Abrir o navegador duas vezes e conferir o catálogo inicial
+        run: |
+          $root=Join-Path $env:LOCALAPPDATA AetherBrowser
+          foreach ($i in 1..2) {
+            $app=Start-Process .\Aether.exe -PassThru
+            for ($n=0; $n -lt 45; $n++) {
+              Start-Sleep 1
+              if ($app.HasExited) { throw 'Unexpected exit' }
+              if ((Test-Path logs.txt) -and @(Select-String -Path logs.txt -SimpleMatch 'interface renderizada').Count -ge $i) {break}
+            }
+            if ($n -eq 45) { throw 'UI timeout' }
+            $app.Refresh()
+            $app.CloseMainWindow() | Out-Null
+            if (!$app.WaitForExit(15000)) {throw 'Shutdown failed'}
+            if (!(Test-Path "$root\Accounts\accounts.db")) { throw 'Missing local catalog' }
+          }
+          Write-Output 'Startup and reopen OK'

@@ -116,8 +116,6 @@ bool initWeb(Ref t) {
   if (auto security = AS(st, ICoreWebView2Settings8))
     security->put_IsReputationCheckingRequired(TRUE);
   shield(v, weak);
-  if (prefs.value("limit", 0) || prefs.value("upload", 0))
-    throttle(t);
   v->add_HistoryChanged(CB(HistoryChangedEventHandler,
                            [weak](View *v, IUnknown *) {
                              auto t = weak.lock();
@@ -232,6 +230,7 @@ bool initWeb(Ref t) {
            if (!http(u) && u != "about:blank" && !u.empty() && !u.starts_with("blob:https://") &&
                !u.starts_with("blob:http://"))
              return;
+           t->popupGuard=true;
            auto request = make_shared<PopupRequest>();
            request->opener = t;
            request->args = a;

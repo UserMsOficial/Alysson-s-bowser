@@ -18,7 +18,7 @@ bool migrateInstall(){
   require(hex(digest(bytes))==info.at("sha256").get<string>()&&bytes.starts_with("MZ"));
   auto dir=base/L"Updates";fs::create_directories(dir);
   auto installer=dir/L"AetherMigration.exe";DeleteFileW(installer.c_str());
-  require(writeNew(installer,bytes));require(launch(installer,L"/S /UPDATE"));
+  require(writeNew(installer,bytes));require(updates::launch(installer,L"/S /UPDATE"));
   return true;
  }catch(...){
   trace("Migration pending. Install Aether Browser from the official channel.");

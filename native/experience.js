@@ -7,7 +7,7 @@ function selectLanguage(lang){
 }
 function setLanguage(){
  document.documentElement.lang=englishUI?'en-US':'pt-BR';
- Object.assign(names,{performance:L('Desempenho','Performance'),news:L('Notícias e novidades','News & updates'),timeline:L('Linha do tempo','Timeline')});
+ Object.assign(names,{performance:L('Desempenho','Performance'),news:L('Notícias e novidades','News & updates')});
  addr.placeholder=addressLabel();translateUI()
 }
 function languageChoice(){
@@ -66,19 +66,8 @@ function section(title,subtitle){
  let h=document.createElement('h2');h.textContent=title;let p=document.createElement('p');p.className='sub';p.textContent=subtitle;
  box.append(h,p);return box
 }
-function timeline(){
- let box=section(names.timeline,L('Atividade recente neste computador','Recent activity on this computer'));
- let last='';
- if(!historyRows.length)box.append(L('Sem visitas recentes.','No recent visits.'));
- for(let row of historyRows.slice(0,200)){
-  let when=new Date(row.date),day=when.toLocaleDateString(document.documentElement.lang,{weekday:'long',day:'numeric',month:'long'});
-  if(day!==last){let h=document.createElement('h3');h.textContent=day;box.append(h);last=day}
-  let b=document.createElement('button');b.className='historyEvent';b.textContent=when.toLocaleTimeString(document.documentElement.lang,{hour:'2-digit',minute:'2-digit'})+'　 '+(row.title||row.url);
-  siteIcon(b,row.url);b.onclick=()=>add(row.url);box.append(b)
- }
-}
 function parseFeed(m){
- if(m.en!==englishUI)return;
+ loadingFeed=false;if(cur()?.type!=='news'||m.en!==englishUI)return;
  loadingFeed=false;let items=[];
  let doc=new DOMParser().parseFromString(m.xml,'application/xml');
  for(let row of doc.querySelectorAll('channel > item')){
@@ -109,18 +98,8 @@ function newsPage(force=false){
  let notes=englishUI?update.current?.notesEn:update.current?.notes;
  for(let text of notes||[]){let p=document.createElement('p');p.textContent=text;box.append(p)}
 }
-function gallery(){
- let target=$('.page .store');if(!target)return;
- let box=document.createElement('section');box.className='gallery';target.before(box);
- let title=document.createElement('h3');title.textContent=L('Galeria do Aether Browser','Aether Browser gallery');box.append(title);
- for(let [i,label] of ['Reading Time','Contrast'].entries()){
-  let row=document.createElement('div');row.className='line';let info=document.createElement('div');info.textContent=label;
-  let desc=document.createElement('div');desc.className='sub';desc.textContent=i?L('Melhora o espaçamento dos artigos e o foco do teclado.','Improves article spacing and keyboard focus.'):L('Exibe o tempo estimado em páginas com artigo e título.','Shows reading time on pages with an article and headline.');
-  let b=document.createElement('button');b.textContent=L('Adicionar','Add');b.onclick=()=>post('builtin',{index:i});info.append(desc);row.append(info,b);box.append(row)
- }
-}
 function shellEvent(m){
- accountsEvent(m);
+ accountsEvent(m);if(!priv&&m.event==="backup")backupDialog(m.data);
  if(m.event==='news')parseFeed(m);
- if(m.event==='windows'){if(m.action===5&&!priv)post('import');if(m.action===1)add();if(m.action===2)post('private');if(m.action===3)page('news');if(m.action===4&&!priv)page('timeline')}
+ if(m.event==='windows'){if(m.action===1)add();if(m.action===2)post('private');if(m.action===3)page('news');if(m.action===4&&!priv)page('history')}
 }

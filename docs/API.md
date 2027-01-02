@@ -41,17 +41,16 @@ O espaço 4 cria um ambiente WebView2 com diretório próprio e sessão InPrivat
 
 - A interface usa a origem interna e o documento principal verificados no recebimento e na execução. WM_APP só sinaliza tarefas na fila local do processo.
 - security.hpp exige a mesma origem HTTPS e uma aba ativa para pedir permissões sensíveis. A resposta vale para um pedido. Permissões antigas devem ser removidas nas configurações. O modo isolado proíbe navegações HTTP e usa um perfil InPrivate com extensões desativadas.
-- O salvamento usa DPAPI no escopo da conta atual. downloads.json, background.json e extensions.json passam pela mesma proteção na migração. Erros de leitura preservam o arquivo. Não mova esses arquivos entre contas. Cookies, senhas e cache continuam sob controle do WebView2.
+- O salvamento usa DPAPI no escopo da conta atual. downloads.json e extensions.json passam pela mesma proteção na migração. Erros de leitura preservam o arquivo. Não mova esses arquivos entre contas. Cookies, senhas e cache continuam sob controle do WebView2.
 - O filtro recordable omite formatos conhecidos de links com tokens no histórico, nas sugestões e na restauração. Não reconhece todo segredo possível. O navegador ainda precisa enviar o link original ao site de destino. Favoritos antigos e arquivos baixados são preservados.
 - Novas instalações e atualizações que solicitam debugger, proxy, management ou nativeMessaging são recusadas. Extensões já instaladas podem continuar lendo páginas autorizadas no perfil comum. A assinatura da loja não garante privacidade.
 - Execute node native/test_111.cjs após o empacotamento. O Windows valida as configurações reais do WebView2, a migração DPAPI e a recuperação de registros em pastas descartáveis. Autenticação do Google e transações bancárias reais não fazem parte da suíte.
 
 ## Comandos da Beta 1.0
 
-- `clear` recebe `kind` (sites, passwords, cache ou permissions) e `scope` (-1 todas, 0 padrão, 1 pessoal, 2 trabalho, 3 secundária, 4 isoladas abertas, 5 ChatGPT). A janela privada opera dentro da própria sessão. A confirmação nativa mostra o escopo. O lote aguarda cada retorno do WebView2, informa falhas parciais e bloqueia a saída durante a limpeza.
+- `clear` recebe `kind` (sites, passwords, cache ou permissions) e `scope` (-1 todas, 0 padrão, 1 pessoal, 2 trabalho, 3 secundária, 4 isoladas abertas, 5 painel antigo). A janela privada opera dentro da própria sessão. A confirmação nativa mostra o escopo. O lote aguarda cada retorno do WebView2, informa falhas parciais e bloqueia a saída durante a limpeza.
 - `exportStars`, `importPasswords` e `showPassword` usam diálogos nativos. A interface e os sites não recebem o CSV nem as senhas. O cofre local usa DPAPI. A consulta exige a identidade padrão e a origem HTTPS correspondente.
 - `later` adia a oferta por 24 horas. A identificação da build e o prazo ficam em later.txt. Janelas privadas e de recuperação validam o aviso assinado em disco. A manutenção confere o instalador e o executável extraído para a arquitetura local.
-- O painel usa Assistant nos redirecionamentos e pop-ups dos provedores permitidos. Alguns provedores recusam navegadores incorporados. Um teste de roteamento não confirma a autenticação real.
 
 ## Organização e testes
 
@@ -66,3 +65,20 @@ O processo principal escolhe a conta antes de restaurar arquivos ou iniciar o We
 A mensagem accounts aceita op create ou edit (name, color e photo), switch (target), guest, lock, password ou removePassword. O host valida o identificador e escolhe o caminho. A resposta traz apenas active e items com os campos id, name, color, photo e protected. As fotos são recortadas na interface e recodificadas em JPEG de 96 px. O cadastro e a verificação da senha acontecem em um diálogo Win32. A senha não passa pelo JavaScript. O verificador usa PBKDF2-HMAC-SHA256 com sal aleatório e 600 mil iterações. A senha controla o acesso pela interface, sem criptografar os arquivos do WebView2.
 
 A troca salva o estado e encerra o processo antes de abrir outro perfil. Visitante usa um ambiente InPrivate separado. Não há conta remota, sincronização, recuperação online ou upload de perfis. Arquivos baixados e processos com acesso à mesma sessão do Windows ficam fora dessa separação. Para testar, execute native/test_accounts.cjs após empacotar e validar.exe --accounts no Windows com accounts.rc vinculado ao alvo de testes.
+## Build 10114
+
+```mermaid
+flowchart LR
+  UI[Interface local] -->|comandos| Host[Host C++]
+  Host -->|perfil por identidade| Tabs[WebView2]
+  Host -->|trabalho em segundo plano| Index[Índices do Shield]
+  Index -->|publicação na thread da interface| Host
+  Host -->|fila de gravação| State[Perfil e histórico com DPAPI]
+  UI -->|backup cifrado| Dialog[Seletor nativo]
+```
+
+O evento idle pede à interface que confira se a aba continua elegível. O comando discard repete as verificações no host antes de fechar o controlador. discarded preserva a URL na interface até o próximo clique. BrowserProcessExited libera a pasta de cada ambiente isolado.
+
+history.db guarda um documento protegido por conta. A gravação ocorre quando o histórico muda. O encerramento e a troca de conta aguardam a gravação. O backup portátil usa o formato AETHER1. seguido de base64 com salt de 16 bytes, IV de 12 bytes e conteúdo AES-256-GCM com tag de 16 bytes. O prefixo é autenticado. A chave deriva da senha UTF-8 com PBKDF2-SHA256 e 600.000 iterações.
+
+A lista de sufixos públicos inclui domínios privados. A cópia em native/suffixes.inc usa a lista de 23/12/2026 com nomes em ASCII e ordenação binária. Consulte https://publicsuffix.org/list/public_suffix_list.dat.

@@ -22,7 +22,6 @@
 #include <string>
 #include <nlohmann/json.hpp>
 #include "WebView2.h"
-#include <bits.h>
 #include "messages.hpp"
 using namespace std;
 namespace fs = std::filesystem;
@@ -300,7 +299,8 @@ struct Tab {
   Ptr<Ctrl> c;
   Ptr<View> v;
   bool retired = false, visible = false, loading = false, sleep = false, low = false, suspending = false,
-       dead = false;
+       dead = false, popupGuard = false;
+  int interception = 0;
   ULONGLONG hidden = 0, requested = 0;
   Ptr<ICoreWebView2Environment10> context;
   int space = 0;
@@ -317,6 +317,7 @@ struct Tab {
     host = nullptr;
     v.Reset();
     c.Reset();
+    context.Reset();
   }
 };
 using Ref = shared_ptr<Tab>;
@@ -450,11 +451,11 @@ bool active();
 #include "transfers.hpp"
 #include "details.hpp"
 #include "downloads.hpp"
-#include "persistent.hpp"
 #include "extensions.inc"
 void command(J);
 #include "tabs.inc"
 #include "interface.inc"
+#include "isolation.hpp"
 #include "controllers.inc"
 int checkRuntime() {
   wchar_t path[MAX_PATH]{};
@@ -471,63 +472,15 @@ int checkRuntime() {
   FreeLibrary(lib);
   return ok ? 0 : 1;
 }
-void importPrevious() {
-  if (priv)
-    return;
-  auto path = base.parent_path() / L"Ryuu" / L"RyuuBrowser" / L"links.sqlite";
-  if (!fs::exists(path)) {
-    toast("Perfil anterior não encontrado nesta conta.");
-    return;
-  }
-  if (MessageBox(win,
-                 english ? L"Copy bookmarks and history? The previous profile will be kept."
-                         : L"Copiar favoritos e histórico do navegador anterior? O perfil original será "
-                           L"preservado.",
-                 brand, MB_YESNO) != IDYES)
-    return;
-  auto lib = LoadLibraryEx(L"winsqlite3.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-  if (!lib) {
-    toast("SQLite do Windows indisponível.");
-    return;
-  }
-  auto open = (int (*)(const char *, void **, int, const char *))GetProcAddress(lib, "sqlite3_open_v2");
-  auto exec = (int (*)(void *, const char *, int (*)(void *, int, char **, char **), void *,
-                       char **))GetProcAddress(lib, "sqlite3_exec");
-  auto close = (int (*)(void *))GetProcAddress(lib, "sqlite3_close");
-  void *db = nullptr;
-  J rows = J::array();
-  int result = -1;
-  if (open && exec && close && !open(utf(path.wstring()).c_str(), &db, 1, nullptr)) {
-    result = exec(
-        db, "SELECT kind,url,title,strftime('%s',stamp,'utc') FROM links ORDER BY rowid DESC LIMIT 5000",
-        [](void *data, int n, char **col, char **) -> int {
-          if (n == 4 && col[0] && col[1] && http(col[1]))
-            static_cast<J *>(data)->push_back({{"kind", col[0]},
-                                               {"url", col[1]},
-                                               {"title", col[2] ? col[2] : ""},
-                                               {"date", col[3] ? atoll(col[3]) * 1000 : 0}});
-          return 0;
-        },
-        &rows, nullptr);
-  }
-  if (db && close)
-    close(db);
-  FreeLibrary(lib);
-  if (!result)
-    send({{"event", "import"}, {"items", rows}});
-  else
-    toast("Não foi possível ler o perfil anterior.");
-}
-
 #include "update.hpp"
 #include "migration.hpp"
 #include "portability.hpp"
-#include "catalog.hpp"
 #include "news.hpp"
 #include "store.hpp"
 #include "extension_updates.hpp"
 #include "filter_updates.hpp"
 #include "accounts.hpp"
+#include "discard.hpp"
 #include "commands.inc"
 #include "window_events.inc"
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
@@ -548,9 +501,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
     incoming = utf(argv[1]);
   if (argv)
     LocalFree(argv);
-  startAction = wstring(arg) == L"--import"     ? 5
-                : wstring(arg) == L"--news"     ? 3
-                : wstring(arg) == L"--timeline" ? 4
+  startAction = wstring(arg) == L"--news"     ? 3
+                : wstring(arg) == L"--history" ? 4
                 : wstring(arg) == L"--newtab"   ? 1
                                                 : 0;
   HANDLE lock = CreateMutex(nullptr, FALSE,
@@ -655,7 +607,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
                : brand,
       WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, CW_USEDEFAULT, 0, 1220, 810, 0, 0, instance, 0);
   jumpList();
-  background::load();
   BOOL dark = TRUE;
   DwmSetWindowAttribute(win, 20, &dark, sizeof(dark));
   ShowWindow(win, SW_SHOWMAXIMIZED);
@@ -680,7 +631,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
   if (version && SUCCEEDED(version(nullptr, &ver)))
     trace("Runtime WebView2 " + take(ver));
   if (!recovery) {
-    protection::load();
+    protection::loading=true;
+    thread([]{
+      protection::Bundle lists{};
+      try { lists=protection::loadBundle(); } catch(...) {}
+      defer([lists=move(lists)]{
+        protection::current=lists;
+        protection::loading=false;
+        if(env&&!exiting)create(-2);
+      });
+      try { isolated_data::sweep(base/L"Isolated"); } catch(...) {}
+    }).detach();
     if (!priv)
       SetTimer(win, 21, 20000, nullptr);
   }
@@ -706,7 +667,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arg, int) {
                       failed("Ambiente WebView2 indisponivel");
                       return;
                     }
-                    create(recovery ? 1 : -2);
+                    if(!protection::loading)create(recovery ? 1 : -2);
                   }));
   opts->Release();
   if (!checked("Solicitar ambiente WebView2", hr))

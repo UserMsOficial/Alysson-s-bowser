@@ -1,6 +1,6 @@
 {
- "build":10113,
+ "build":10114,
  "version":"Beta 1.0",
- "notes":["Aether Accounts chegou. Crie contas locais com nome, cor e foto.","Cada conta tem seus próprios favoritos, histórico, senhas e extensões.","Proteja a conta com senha ou entre como visitante.","Seus dados anteriores continuam na conta Principal."],
- "notesEn":["Aether Accounts is here. Create local accounts with a name, color and photo.","Each account has separate bookmarks, history, passwords and extensions.","Set an account password or browse as a guest.","Your previous data stays in the Main account."]
+ "notes":["Abas inativas liberam memória após 30 minutos.","O Shield reconhece sites relacionados e mais regras de bloqueio.","Histórico separado por conta e backup com senha.","Ctrl+Shift+A busca abas e comandos. Notícias só carregam ao abrir a aba.","Interface mais simples e medição de RAM privada."],
+ "notesEn":["Idle tabs release memory after 30 minutes.","Shield recognizes related domains and more filter rules.","Separate account history and password-protected backups.","Ctrl+Shift+A finds tabs and commands. News loads on demand.","Simpler controls and private memory usage."]
 }

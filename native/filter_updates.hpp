@@ -17,7 +17,7 @@ string fetchList(int i){
  raw.erase(remove(raw.begin(),raw.end(),'\r'),raw.end());return raw;
 }
 void refresh(bool manual){
- if(priv||recovery||working||(!manual&&(!prefs.value("shield",true)||!prefs.value("autoLists",true))))return;
+ if(loading||priv||recovery||working||(!manual&&(!prefs.value("shield",true)||!prefs.value("autoLists",true))))return;
  auto dir=base/L"Shield";error_code ec;
  auto stamp=fs::last_write_time(dir/L"checked",ec);
  if(!manual&&!ec&&fs::file_time_type::clock::now()-stamp<chrono::hours(24))return;
@@ -25,7 +25,7 @@ void refresh(bool manual){
  thread([dir,manual,next=current]()mutable{
   int ok=0;
   for(int i=0;i<3;i++)try{
-   auto text=fetchList(i);auto fresh=parse(text,i);
+   auto text=fetchList(i);if(next[i]&&versionOf(text)==next[i]->version){++ok;continue;}auto fresh=parse(text,i);
    if(!fresh||next[i]&&fresh->version<next[i]->version)continue;
    if(!next[i]||fresh->version!=next[i]->version){
     fs::create_directories(dir);

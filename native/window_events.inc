@@ -6,9 +6,8 @@ void eco(bool force) {
   bool saving = prefs.value("battery", true) && GetSystemPowerStatus(&power) && power.ACLineStatus == 0;
   bool game = prefs.value("game", true) && SUCCEEDED(SHQueryUserNotificationState(&mode)) &&
               mode == QUNS_RUNNING_D3D_FULL_SCREEN;
-  int target = clamp(prefs.value("ramMB", 0), 0, 65536);
-  bool pressure = target > 0 && memorySnapshot(false).bytes >= 1024ULL * 1024 * target;
-  auto timeout = pressure || game || ram.dwMemoryLoad >= 85 ? 15000ULL
+  if(!force)idle::sweep();
+  auto timeout = game || ram.dwMemoryLoad >= 85 ? 15000ULL
                  : saving                                   ? 60000ULL
                                                             : 60000ULL * prefs.value("minutes", 5);
   for (auto &[id, t] : tabs) {
@@ -17,7 +16,7 @@ void eco(bool force) {
     auto a = AS(t->v, ICoreWebView2_3);
     if (!a)
       continue;
-    if (!force && !prefs.value("eco", true) && !target) {
+    if (!force && !prefs.value("eco", true)) {
       if (t->low) {
         if (auto api = AS(t->v, ICoreWebView2_19))
           api->put_MemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
@@ -31,7 +30,7 @@ void eco(bool force) {
       continue;
     }
     if (t->suspending || t->sleep ||
-        (!force && ((!pressure && !prefs.value("eco", true)) || GetTickCount64() - t->hidden < timeout)))
+        (!force && ((!prefs.value("eco", true)) || GetTickCount64() - t->hidden < timeout)))
       continue;
     BOOL audio = FALSE;
     if (auto b = AS(t->v, ICoreWebView2_8))
@@ -137,8 +136,6 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       drained = true;
       PostMessage(h, WM_CLOSE, 0, 0);
     }
-    if (w == 12)
-      background::poll();
     if (w == 10) {
       NOTIFYICONDATAW n{sizeof n};
       n.hWnd = h;
@@ -165,9 +162,12 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
       eco();
       store::refresh();
     }
+    if(w==22&&(!saving.valid()||saving.wait_for(chrono::seconds(0))==future_status::ready)){
+      KillTimer(h,22);finishProfile();
+    }
     if (w == 2) {
       KillTimer(h, 2);
-      save();
+      save(true);
     }
     if (w == 3)
       downloads();
@@ -205,7 +205,7 @@ LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM w, LPARAM l) {
     trace("Encerrando janela");
     closing = true;
     leaveMedia(false);
-    background::manager.Reset();
+
     save();
     persistTransfers();
     if (!priv && !recovery && painted)

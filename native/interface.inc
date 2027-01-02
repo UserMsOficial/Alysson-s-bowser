@@ -1,21 +1,3 @@
-void wallpaper() {
-  string uri;
-  fs::path file = base / L"wall";
-  if (fs::exists(file) && fs::file_size(file) <= 8388608) {
-    ifstream f(file, ios::binary);
-    string b((istreambuf_iterator<char>(f)), {});
-    DWORD n = 0;
-    auto ptr = (BYTE *)b.data();
-    DWORD flags = CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF;
-    if (CryptBinaryToStringA(ptr, b.size(), flags, nullptr, &n)) {
-      string s(n, 0);
-      CryptBinaryToStringA(ptr, b.size(), flags, s.data(), &n);
-      s.resize(n);
-      uri = "data:image/" + saved.value("format", "png") + ";base64," + s;
-    }
-  }
-  send({{"event", "wall"}, {"uri", uri}});
-}
 constexpr auto internalUrl = "https://aether.invalid/index.html";
 namespace updates {
 string digest(const string &);

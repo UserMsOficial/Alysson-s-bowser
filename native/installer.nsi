@@ -19,7 +19,7 @@ Unicode True
  OutFile "../build/Aether_Setup.exe"
 !endif
 Name "${BRAND}"
-VIProductVersion "1.0.0.10113"
+VIProductVersion "1.0.0.10114"
 VIAddVersionKey "CompanyName" "Aether Project"
 VIAddVersionKey "ProductName" "Aether Browser"
 VIAddVersionKey "FileDescription" "Aether Browser"

@@ -1,21 +1,21 @@
 // The shell can request these actions. It never receives a password, file path or CSV contents.
 namespace portability {
-fs::path choose(bool save) {
+fs::path choose(bool save,bool backup=false) {
   Ptr<IFileDialog> dlg;
   if (FAILED(CoCreateInstance(save ? CLSID_FileSaveDialog : CLSID_FileOpenDialog, nullptr,
                               CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg))))
     return {};
   COMDLG_FILTERSPEC spec =
-      save ? COMDLG_FILTERSPEC{L"HTML", L"*.html"} : COMDLG_FILTERSPEC{L"CSV UTF-8", L"*.csv"};
+      backup?COMDLG_FILTERSPEC{L"Aether Backup",L"*.aether"}:save ? COMDLG_FILTERSPEC{L"HTML", L"*.html"} : COMDLG_FILTERSPEC{L"CSV UTF-8", L"*.csv"};
   DWORD flags = 0;
   dlg->GetOptions(&flags);
   dlg->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_DONTADDTORECENT | FOS_NOCHANGEDIR |
                   FOS_PATHMUSTEXIST | FOS_NODEREFERENCELINKS |
                   (save ? FOS_OVERWRITEPROMPT : FOS_FILEMUSTEXIST));
   dlg->SetFileTypes(1, &spec);
-  dlg->SetDefaultExtension(save ? L"html" : L"csv");
+  dlg->SetDefaultExtension(backup?L"aether":save ? L"html" : L"csv");
   if (save)
-    dlg->SetFileName(L"Aether-Bookmarks.html");
+    dlg->SetFileName(backup?L"Aether.aether":L"Aether-Bookmarks.html");
   if (FAILED(dlg->Show(win)))
     return {};
   Ptr<IShellItem> item;
@@ -26,12 +26,29 @@ fs::path choose(bool save) {
   CoTaskMemFree(path);
   auto raw = result.wstring();
   if (!result.is_absolute() || raw.starts_with(L"\\\\") || raw.find(L':', 2) != wstring::npos ||
-      _wcsicmp(result.extension().c_str(), save ? L".html" : L".csv") ||
+      _wcsicmp(result.extension().c_str(), backup?L".aether":save ? L".html" : L".csv") ||
       GetDriveTypeW(result.root_path().c_str()) != DRIVE_FIXED) {
     toast(english ? "Choose a local file." : "Escolha um arquivo local.");
     return {};
   }
   return result;
+}
+void backup(bool writing,string bytes){
+ if(priv||recovery)return;
+ try{
+  auto path=choose(writing,true);
+  if(path.empty())return;
+  constexpr size_t limit=24*1024*1024;
+  if(!writing)bytes=updates::readSmall(path,limit);
+  updates::require(bytes.size()>70&&bytes.size()<=limit&&bytes.starts_with("AETHER1.")&&
+   bytes.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/=",8)==string::npos);
+  if(!writing){send({{"event","backup"},{"data",move(bytes)}});return;}
+  auto tmp=updates::uniquePath(path.parent_path());
+  updates::require(updates::writeNew(tmp,bytes));
+  updates::TempFile cleanup{tmp};
+  updates::require(MoveFileExW(tmp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0);
+  cleanup.path.clear();toast(english?"Backup saved.":"Backup salvo.");
+ }catch(...){toast(english?"Check the backup file.":"Confira o arquivo de backup.");}
 }
 string escape(string_view s) {
   string out;

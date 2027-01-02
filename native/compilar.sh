@@ -8,6 +8,7 @@ echo 'a570cb0767db31c525040c4f889aa32cedbd71ff92d5fc2e0e98b85f9530d44b  build/sd
 unzip -op build/sdk.zip build/native/include/WebView2.h >build/WebView2.h
 unzip -op build/sdk.zip runtimes/win-x64/native/WebView2Loader.dll >build/WebView2Loader.dll
 curl --fail --location --proto '=https' 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -o build/setup.exe
+echo '63e5bf691a7ef836950a28ab98dca63a0572bdadabe15a69588e61cf7f1812a1  build/setup.exe' | sha256sum -c -
 echo '#include <eventtoken.h>' >build/EventToken.h
 cp -r /usr/include/nlohmann build/
 for list in easylist easyprivacy; do

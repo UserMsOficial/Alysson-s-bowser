@@ -67,11 +67,29 @@ void rules(){
 }
 #include "shield_rules.hpp"
 int ads=0,trackers=0;
+void interception(Ref t){
+ if(!t||!t->v||t->dead)return;
+ int mode=!prefs.value("shield",true)?0:prefs.value("rigorous",false)?2:1;
+ if(mode==t->interception)return;
+ auto v=t->v;auto api=AS(v,ICoreWebView2_22);
+ auto apply=[&](int level,bool add){
+  if(!level)return;
+  for(int i=0;i<=COREWEBVIEW2_WEB_RESOURCE_CONTEXT_OTHER;i++){
+   auto kind=static_cast<COREWEBVIEW2_WEB_RESOURCE_CONTEXT>(i);
+   if(level==2?i!=0:i==0||kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_FONT||kind==COREWEBVIEW2_WEB_RESOURCE_CONTEXT_STYLESHEET)continue;
+   if(api){
+    auto all=COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL;
+    if(add&&SUCCEEDED(api->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*",kind,all)))continue;
+    if(!add)api->RemoveWebResourceRequestedFilterWithRequestSourceKinds(L"*",kind,all);
+   }
+   if(add)v->AddWebResourceRequestedFilter(L"*",kind);else v->RemoveWebResourceRequestedFilter(L"*",kind);
+  }
+ };
+ apply(t->interception,false);apply(mode,true);t->interception=mode;
+}
 void shield(Ptr<View> v,weak_ptr<Tab> weak){
  EventRegistrationToken tok{};
- auto api=AS(v,ICoreWebView2_22);
- if(!api||FAILED(api->AddWebResourceRequestedFilterWithRequestSourceKinds(L"*",COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL)))
-  v->AddWebResourceRequestedFilter(L"*",COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+ interception(weak.lock());
  if(auto v2=AS(v,ICoreWebView2_2))v2->add_DOMContentLoaded(CB(DOMContentLoadedEventHandler,[weak](View*,ICoreWebView2DOMContentLoadedEventArgs*){if(auto t=weak.lock())protection::cosmetics(t);}),&tok);
  v->add_WebResourceRequested(CB(WebResourceRequestedEventHandler,[weak](View*,ICoreWebView2WebResourceRequestedEventArgs*a){
   auto t=weak.lock();if(!t||t->dead||!protection::enabled(t->site))return;
@@ -97,11 +115,26 @@ Usage memorySnapshot(bool details){
  Usage result;set<DWORD> seen;set<ICoreWebView2Environment10*> contexts;
  auto add=[&](DWORD pid,int kind){
   if(!pid||!seen.insert(pid).second)return;
-  PROCESS_MEMORY_COUNTERS mem{sizeof(mem)};HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_VM_READ,FALSE,pid);
+  struct Counters { PROCESS_MEMORY_COUNTERS_EX core; SIZE_T privateWorkingSet; ULONG64 sharedCommit; } mem{};
+  mem.core.cb=sizeof mem;
+  HANDLE h=OpenProcess(PROCESS_QUERY_INFORMATION|PROCESS_VM_READ,FALSE,pid);
   if(!h)return;
-  bool ok=GetProcessMemoryInfo(h,&mem,sizeof mem);CloseHandle(h);if(!ok)return;
-  result.bytes+=mem.WorkingSetSize;
-  if(details)result.rows.push_back({{"pid",pid},{"kind",kind},{"ram",mem.WorkingSetSize}});
+  if(!GetProcessMemoryInfo(h,reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem),sizeof mem)||!mem.privateWorkingSet){
+   SYSTEM_INFO info{};GetSystemInfo(&info);
+   vector<ULONG_PTR> buf(8192);
+   while(buf.size()<=4194304){
+    auto ws=reinterpret_cast<PSAPI_WORKING_SET_INFORMATION*>(buf.data());
+    if(QueryWorkingSet(h,ws,DWORD(buf.size()*sizeof(ULONG_PTR)))){
+     for(size_t i=0;i<ws->NumberOfEntries;i++)if(!ws->WorkingSetInfo[i].Shared)mem.privateWorkingSet+=info.dwPageSize;
+     break;
+    }
+    if(GetLastError()!=ERROR_BAD_LENGTH)break;
+    buf.resize(buf.size()*2);
+   }
+  }
+  CloseHandle(h);
+  result.bytes+=mem.privateWorkingSet;
+  if(details)result.rows.push_back({{"pid",pid},{"kind",kind},{"ram",mem.privateWorkingSet}});
  };
  auto collect=[&](ICoreWebView2Environment10* ctx){
   if(!ctx||!contexts.insert(ctx).second)return;

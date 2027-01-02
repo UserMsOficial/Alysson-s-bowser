@@ -11,6 +11,9 @@ void command(J m) {
   if (locked && cmd != "applyUpdate" && cmd != "exit" && cmd != "log" && cmd != "checkUpdate" &&
       cmd != "save" && cmd != "cancelForUpdate")
     return;
+  if(cmd=="backupRead"||cmd=="backupWrite"){
+    portability::backup(cmd=="backupWrite",m.value("data",""));return;
+  }
   if (cmd == "accounts") {
     accounts::request(m);
     return;
@@ -42,12 +45,8 @@ void command(J m) {
     getNews();
     return;
   }
-  if (cmd == "builtin" && !priv) {
-    catalogInstall(m.value("index", -1));
-    return;
-  }
-  if (cmd == "background") {
-    background::control(m);
+  if(cmd=="discard"){
+    idle::release(t,m.value("manual",false),u);
     return;
   }
   if (cmd == "counters") {
@@ -90,7 +89,7 @@ void command(J m) {
     return;
   }
   if (cmd == "warm") {
-    if (!priv && !recovery && (prefs.value("warm", true) || prefs.value("connect", false)) &&
+    if (!priv && !recovery && (prefs.value("warm", false) || prefs.value("connect", false)) &&
         !tabs.count(0))
       create(0);
     return;
@@ -114,10 +113,6 @@ void command(J m) {
   }
   if (cmd == "showPassword") {
     portability::show(t);
-    return;
-  }
-  if (cmd == "import") {
-    importPrevious();
     return;
   }
   if (cmd == "log") {
@@ -159,7 +154,7 @@ void command(J m) {
           {"recovered", recovered},
           {"unclean", unclean},
           {"incoming", incoming}});
-    wallpaper();
+
   } else if (cmd == "save" && !priv && m["data"].is_object()) {
     auto fmt = saved.value("format", "png");
     if (m.value("scrub", false))
@@ -168,8 +163,7 @@ void command(J m) {
     saved["format"] = fmt;
     SetTimer(win, 2, 700, nullptr);
   } else if (cmd == "settings") {
-    int oldZoom = prefs.value("zoom", 100), up = prefs.value("upload", 0);
-    auto rate = prefs.value("limit", 0);
+    int oldZoom = prefs.value("zoom", 100);
     auto &next = m.at("prefs");
     bool changedRules = prefs.value("filters", "") != next.value("filters", "") ||
                         prefs.value("allow", "") != next.value("allow", "");
@@ -181,21 +175,19 @@ void command(J m) {
     setLocale();
     if (previousLang != english)
       jumpList();
-    if (up != prefs.value("upload", 0) || rate != prefs.value("limit", 0))
-      for (auto &[i, a] : tabs)
-        throttle(a);
     if (changedRules)
       rules();
     if (changedPrivacy)
       privacy();
     for (auto &[id, tab] : tabs)
-      protection::cookies(tab);
+      { interception(tab); protection::cookies(tab); }
     reportBlocked();
     if (oldZoom != prefs.value("zoom", 100))
       for (auto &[k, a] : tabs)
         if (a->c && k >= 0)
           a->c->put_ZoomFactor(prefs.value("zoom", 100) / 100.);
   } else if (cmd == "layout") {
+    idle::pinned=m.value("pinned",set<int>{});
     splitId = m.value("split", 0);
     leftPx = clamp(m.value("left", 0), 0, 500);
     active = m.at("active");
@@ -227,14 +219,6 @@ void command(J m) {
       t->c->MoveFocus(COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC);
     } else
       t->pending = u;
-  } else if (cmd == "chat") {
-    if (m.value("on", false)) {
-      if (!tabs.count(-1))
-        create(-1, "https://chatgpt.com/");
-    } else if (tabs.count(-1)) {
-      tabs[-1]->close();
-      tabs.erase(-1);
-    }
   } else if (cmd == "close" && t && id > 0) {
     purgeSite(t);
     if (pendingDownload(t)) {
@@ -251,25 +235,6 @@ void command(J m) {
     wchar_t path[MAX_PATH];
     GetModuleFileName(nullptr, path, MAX_PATH);
     ShellExecute(win, L"open", path, L"--private", nullptr, SW_SHOWNORMAL);
-  } else if (cmd == "wall" && !priv) {
-    auto path = pick(false);
-    if (path.empty())
-      return;
-    if (fs::file_size(path) > 8388608) {
-      toast("Escolha uma imagem de até 8 MB.");
-      return;
-    }
-    auto ext = fs::path(path).extension().wstring();
-    CharLowerBuffW(ext.data(), ext.size());
-    if (ext != L".png" && ext != L".jpg" && ext != L".jpeg" && ext != L".webp")
-      return;
-    fs::copy_file(path, base / L"wall", fs::copy_options::overwrite_existing);
-    saved["format"] = ext == L".webp" ? "webp" : ext == L".png" ? "png" : "jpeg";
-    save();
-    wallpaper();
-  } else if (cmd == "resetwall" && !priv) {
-    fs::remove(base / L"wall");
-    wallpaper();
   } else if (cmd == "eraseJobs") {
     previous.clear();
     for (auto &j : jobs)

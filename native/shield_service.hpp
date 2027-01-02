@@ -19,16 +19,32 @@ shared_ptr<const filters::Index> parse(const string& data,int i){
  if(result->version.size()!=12||result->count()<(i==2?100:10000))return {};
  return result;
 }
-void load(){
+bool loading=false;
+string versionOf(string_view data){
+ auto head=data.substr(0,4096);auto pos=head.find("\n! Version: ");
+ if(pos==head.npos)return {};
+ auto value=head.substr(pos+12,12);
+ return value.size()==12&&value.find_first_not_of("0123456789")==value.npos?string(value):"";
+}
+Bundle loadBundle(){
+ Bundle result{};
  for(int i=0;i<3;i++){
-  auto text=resource(i==2?106:103+i);current[i]=parse(text,i);
+  auto text=resource(i==2?106:103+i);
   try{
    auto path=base/L"Shield"/listKeys[i];
-   if(fs::file_size(path)>10000000)continue;
-   ifstream f(path,ios::binary);string raw((istreambuf_iterator<char>(f)),{});
-   auto next=parse(raw,i);if(next&&(!current[i]||next->version>=current[i]->version))current[i]=next;
+   auto bytes=fs::file_size(path);
+   if(bytes<=10000000){
+    ifstream f(path,ios::binary);char header[4096];f.read(header,sizeof header);
+    auto v=versionOf(string_view(header,f.gcount()));
+    if(v>versionOf(text)){
+     f.clear();f.seekg(0);string raw(bytes,'\0');
+     if(f.read(raw.data(),bytes)){auto index=parse(raw,i);if(index&&index->version==v)result[i]=index;}
+    }
+   }
   }catch(...){}
+  if(!result[i])result[i]=parse(text,i);
  }
+ return result;
 }
 int decide(const string& site,const string& h,string_view path,unsigned type){
  if(!enabled(site)||h.empty())return 0;
@@ -37,7 +53,7 @@ int decide(const string& site,const string& h,string_view path,unsigned type){
  if(filters::youtube(h))return filters::adEndpoint(h,path)?1:0;
  if(filters::suffix(h,"googlevideo.com"))return 0;
  if(h==site&&!prefs.value("rigorous",false))return 0;
- bool third=!filters::suffix(site,h)&&!filters::suffix(h,site);
+ bool third=filters::registrable(site)!=filters::registrable(h);
  int result=0;
  for(int i=0;i<3;i++){
   if(!current[i]||!prefs.value(listKeys[i],true))continue;

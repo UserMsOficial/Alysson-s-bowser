@@ -7,15 +7,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.route('**/*',r=>{
   const url=new URL(r.request().url())
   if(url.hostname==='aether.invalid')return r.fulfill({contentType:'text/html; charset=utf-8',body:fs.readFileSync('native/packed.html')})
-  if(url.hostname==='geocoding-api.open-meteo.com')return r.fulfill({headers:{'access-control-allow-origin':'*'},json:{results:[{name:'São Paulo',latitude:-23.55,longitude:-46.63}]}})
-  if(url.hostname==='api.open-meteo.com')return r.fulfill({headers:{'access-control-allow-origin':'*'},json:{current:{temperature_2m:24.1}}})
   r.abort()
  })
  await p.addInitScript(()=>{
   window.messages=[];window.chrome=window.chrome||{};window.chrome.webview={postMessage:m=>{messages.push(m);if(m.cmd==='ready')setTimeout(()=>window.emit({event:'init',data:{prefs:{city:'São Paulo'}},priv:false}),1)},addEventListener:(k,f)=>window.emit=data=>f({data})}
  })
  await p.goto('https://aether.invalid/index.html')
- await p.getByText(/São Paulo · 24/).waitFor()
+ await p.waitForSelector('#query');assert.equal(await p.locator('#weather').count(),0)
  await p.evaluate(()=>page('settings'))
  await p.fill('#settingsSearch','senhas')
  assert(await p.getByText('Excluir senhas').isVisible())
@@ -23,8 +21,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.fill('#settingsSearch','anuncios')
  await p.waitForTimeout(220)
  await p.screenshot({path:'build/configuracoes.png'})
- await p.fill('#settingsSearch','temperatua')
- assert(await p.locator('input[placeholder="Cidade ou deixe vazio"]').isVisible())
  await p.fill('#settingsSearch','')
  await p.setInputFiles('#marks',{name:'bookmarks.html',mimeType:'text/html',buffer:Buffer.from('<a href="https://example.org/">Exemplo</a><a href="javascript:alert(1)">Inseguro</a>')})
  await p.waitForFunction(()=>stars.length===1)
@@ -59,6 +55,6 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
  await p.evaluate(()=>{emit({event:'update',state:'current',required:false});for(let i=0;i<350;i++)add('https://example.org/'+i,'web',false);select(tabs.at(-1).id)})
  assert(await p.evaluate(()=>tabs.length>350&&tabs.filter(t=>t.live).length<10))
  assert.deepEqual(errors,[])
- console.log('OK: CSP weather with mocks, settings, HTML, favicon, search, download index, AltGr, tabs, Shield, gate, 350 lazy tabs')
+ console.log('OK: no weather, settings, HTML, favicon, search, download index, AltGr, tabs, Shield, gate, 350 lazy tabs')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

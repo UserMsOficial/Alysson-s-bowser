@@ -158,3 +158,5 @@ We distribute the filter data under Creative Commons Attribution-ShareAlike 3.0 
 https://creativecommons.org/licenses/by-sa/3.0/
 Line endings are normalized. The browser indexes a supported subset at runtime.
 No endorsement by the list authors is implied.
+
+Public Suffix List (Mozilla contributors), 2026-12-23, MPL 2.0. https://mozilla.org/MPL/2.0/ — https://publicsuffix.org/list/public_suffix_list.dat (converted to ASCII and sorted in native/suffixes.inc).

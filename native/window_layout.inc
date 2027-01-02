@@ -1,4 +1,4 @@
-void save() {
+void save(bool background=false) {
   if (recovery || !painted || priv || !saved.is_object())
     return;
   if (prefs.value("clearExit", false)) {
@@ -7,7 +7,7 @@ void save() {
   }
   if (!saved.contains("stars"))
     return;
-  commitProfile();
+  commitProfile(background);
 }
 string stamp() {
   SYSTEMTIME t;

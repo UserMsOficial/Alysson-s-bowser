@@ -15,8 +15,8 @@ void jumpList(){
  list->SetAppID(appId);UINT n=0;Ptr<IObjectArray> removed;
  if(FAILED(list->BeginList(&n,IID_PPV_ARGS(&removed))))return;
  const PROPERTYKEY title={{0xf29f85e0,0x4ff9,0x1068,{0xab,0x91,0x08,0x00,0x2b,0x27,0xb3,0xd9}},2};
- const wchar_t* labels[]={english?L"New tab":L"Nova aba",english?L"Private window":L"Janela privada",english?L"News":L"Notícias",english?L"Timeline":L"Linha do tempo"};
- const wchar_t* args[]={L"--newtab",L"--private",L"--news",L"--timeline"};
+ const wchar_t* labels[]={english?L"New tab":L"Nova aba",english?L"Private window":L"Janela privada",english?L"News":L"Notícias",english?L"History":L"Histórico"};
+ const wchar_t* args[]={L"--newtab",L"--private",L"--news",L"--history"};
  for(int i=0;i<4;i++){
   Ptr<IShellLinkW> link;Ptr<IPropertyStore> props;
   if(FAILED(CoCreateInstance(CLSID_ShellLink,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&link)))||FAILED(link->QueryInterface(IID_PPV_ARGS(&props))))continue;
